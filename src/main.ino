@@ -1,12 +1,4 @@
-// Deskbuddy V.8
-// Nav: Home / Weather / Notes / Status
-// Full version
-// - KP dots replaced with Low / Medium / High / Extreme text
-// - KP level text uses same small font as wind direction and stays inside the box
-// - Wind + direction added to Weather page
-// - Wind direction uses Accent color
-// - Weather sun event field automatically shows Sunrise or Sunset, whichever is next
-// - Uptime added to Status page
+// Deskbuddy V.8 — Home / Weather / Notes / Status
 
 #include <WiFi.h>
 #include <HTTPClient.h>
@@ -35,10 +27,10 @@ TFT_eSPI tft;
 const int ROT = 2;
 const bool INV = false;
 
-#define TOUCH_CS  33
+#define TOUCH_CS 33
 #define TOUCH_IRQ 36
 
-static const int T_SCK  = 25;
+static const int T_SCK = 25;
 static const int T_MISO = 39;
 static const int T_MOSI = 32;
 
@@ -51,8 +43,8 @@ static const int TOUCH_Y_MIN = 544;
 static const int TOUCH_Y_MAX = 3720;
 
 static const bool TOUCH_SWAP_XY = false;
-static const bool TOUCH_FLIP_X  = false;
-static const bool TOUCH_FLIP_Y  = false;
+static const bool TOUCH_FLIP_X = false;
+static const bool TOUCH_FLIP_Y = false;
 
 // =========================================================
 // WEB / STORAGE
@@ -76,21 +68,21 @@ String locationName = "Berlin";
 // =========================================================
 // THEME
 // =========================================================
-uint16_t COL_BG        = 0x08A3;
-uint16_t COL_PANEL     = 0x1106;
+uint16_t COL_BG = 0x08A3;
+uint16_t COL_PANEL = 0x1106;
 uint16_t COL_PANEL_ALT = 0x18C7;
-uint16_t COL_STROKE    = 0x31EC;
-uint16_t COL_TEXT      = 0xEF7D;
-uint16_t COL_DIM       = 0x94B2;
-uint16_t COL_ACCENT    = 0x5EFA;
+uint16_t COL_STROKE = 0x31EC;
+uint16_t COL_TEXT = 0xEF7D;
+uint16_t COL_DIM = 0x94B2;
+uint16_t COL_ACCENT = 0x5EFA;
 
-const uint16_t COL_GREEN  = TFT_GREEN;
+const uint16_t COL_GREEN = TFT_GREEN;
 const uint16_t COL_YELLOW = 0xFFE0;
-const uint16_t COL_RED    = TFT_RED;
-const uint16_t COL_BLUE   = 0x041F;
+const uint16_t COL_RED = TFT_RED;
+const uint16_t COL_BLUE = 0x041F;
 
 String textColorKey = "standard";
-String unitKey = "metric"; // metric = C/mm, imperial = F/in
+String unitKey = "metric";         // metric = C/mm, imperial = F/in
 String regionFormatKey = "europe"; // europe = 24h + dd.mm.yyyy, us = 12h + mm/dd/yyyy
 
 // =========================================================
@@ -99,7 +91,7 @@ String regionFormatKey = "europe"; // europe = 24h + dd.mm.yyyy, us = 12h + mm/d
 const int SCREEN_W = 240;
 const int SCREEN_H = 320;
 const int TOPBAR_H = 34;
-const int NAV_H    = 44;
+const int NAV_H = 44;
 
 const int HOME_GRID_Y1 = 120;
 const int HOME_GRID_Y2 = 198;
@@ -122,6 +114,11 @@ const int PAGE_ROW2_Y = 120;
 const int PAGE_ROW3_Y = 198;
 const int PAGE_WIDGET_H = HOME_WIDGET_H;
 
+const int PAGE_PAD_X    = 8;
+const int PAGE_WIDGET_W = 108;
+const int PAGE_COL_R_X  = PAGE_PAD_X + PAGE_WIDGET_W + PAGE_PAD_X;  // 124
+const int PAGE_FULL_W   = SCREEN_W - 2 * PAGE_PAD_X;                // 224
+
 // =========================================================
 // NOTES
 // =========================================================
@@ -129,7 +126,8 @@ String notesText = "No notes yet.";
 bool notesDirty = true;
 String buddyNickname = "";
 
-enum HomeWidgetType {
+enum HomeWidgetType
+{
   HOME_WIDGET_WEEK = 0,
   HOME_WIDGET_TIMER,
   HOME_WIDGET_RAIN,
@@ -142,18 +140,18 @@ enum HomeWidgetType {
 
 const int HOME_SLOT_COUNT = 4;
 HomeWidgetType homeWidgetSlots[HOME_SLOT_COUNT] = {
-  HOME_WIDGET_WEEK,
-  HOME_WIDGET_TIMER,
-  HOME_WIDGET_RAIN,
-  HOME_WIDGET_OUTDOOR
-};
+    HOME_WIDGET_WEEK,
+    HOME_WIDGET_TIMER,
+    HOME_WIDGET_RAIN,
+    HOME_WIDGET_OUTDOOR};
 
 String cacheHomeSlots[HOME_SLOT_COUNT];
 
 // =========================================================
 // STATE
 // =========================================================
-enum Page {
+enum Page
+{
   PAGE_HOME = 0,
   PAGE_WEATHER = 1,
   PAGE_NOTES = 2,
@@ -164,10 +162,10 @@ Page currentPage = PAGE_HOME;
 Page lastDrawnPage = (Page)-1;
 
 unsigned long lastClockTick = 0;
-unsigned long lastDataTick  = 0;
+unsigned long lastDataTick = 0;
 
 const unsigned long CLOCK_TICK_MS = 1000;
-const unsigned long DATA_TICK_MS  = 30UL * 1000UL;
+const unsigned long DATA_TICK_MS = 30UL * 1000UL;
 
 bool pageDirty = true;
 bool dataDirty = true;
@@ -177,8 +175,6 @@ String cacheClock = "";
 String cacheTemp = "";
 String cacheRain = "";
 String cacheWeek = "";
-String cacheHomeEmpty1 = "";
-String cacheHomeEmpty2 = "";
 String cacheFocusTimer = "";
 String cacheTimerMenu = "";
 String cacheTimerDone = "";
@@ -202,57 +198,96 @@ String lastNextSunTime = "";
 String lastNotesText = "";
 String lastNetworkToggleText = "";
 
-const char* homeWidgetKey(HomeWidgetType type) {
-  switch (type) {
-    case HOME_WIDGET_WEEK:    return "week";
-    case HOME_WIDGET_TIMER:   return "timer";
-    case HOME_WIDGET_RAIN:    return "rain";
-    case HOME_WIDGET_OUTDOOR: return "outdoor";
-    case HOME_WIDGET_KP:      return "kp";
-    case HOME_WIDGET_UV:      return "uv";
-    case HOME_WIDGET_WIND:    return "wind";
-    case HOME_WIDGET_SUN:     return "sun";
-    default:                  return "week";
+const char *homeWidgetKey(HomeWidgetType type)
+{
+  switch (type)
+  {
+  case HOME_WIDGET_WEEK:
+    return "week";
+  case HOME_WIDGET_TIMER:
+    return "timer";
+  case HOME_WIDGET_RAIN:
+    return "rain";
+  case HOME_WIDGET_OUTDOOR:
+    return "outdoor";
+  case HOME_WIDGET_KP:
+    return "kp";
+  case HOME_WIDGET_UV:
+    return "uv";
+  case HOME_WIDGET_WIND:
+    return "wind";
+  case HOME_WIDGET_SUN:
+    return "sun";
+  default:
+    return "week";
   }
 }
 
-const char* homeWidgetLabel(HomeWidgetType type) {
-  switch (type) {
-    case HOME_WIDGET_WEEK:    return "Week";
-    case HOME_WIDGET_TIMER:   return "Timer";
-    case HOME_WIDGET_RAIN:    return "Rain";
-    case HOME_WIDGET_OUTDOOR: return "Outdoor";
-    case HOME_WIDGET_KP:      return "KP index";
-    case HOME_WIDGET_UV:      return "UV index";
-    case HOME_WIDGET_WIND:    return "Wind";
-    case HOME_WIDGET_SUN:     return "Sun event";
-    default:                  return "Week";
+const char *homeWidgetLabel(HomeWidgetType type)
+{
+  switch (type)
+  {
+  case HOME_WIDGET_WEEK:
+    return "Week";
+  case HOME_WIDGET_TIMER:
+    return "Timer";
+  case HOME_WIDGET_RAIN:
+    return "Rain";
+  case HOME_WIDGET_OUTDOOR:
+    return "Outdoor";
+  case HOME_WIDGET_KP:
+    return "KP index";
+  case HOME_WIDGET_UV:
+    return "UV index";
+  case HOME_WIDGET_WIND:
+    return "Wind";
+  case HOME_WIDGET_SUN:
+    return "Sun event";
+  default:
+    return "Week";
   }
 }
 
-HomeWidgetType homeWidgetFromKey(const String& key) {
-  if (key == "week") return HOME_WIDGET_WEEK;
-  if (key == "timer") return HOME_WIDGET_TIMER;
-  if (key == "rain") return HOME_WIDGET_RAIN;
-  if (key == "outdoor") return HOME_WIDGET_OUTDOOR;
-  if (key == "kp") return HOME_WIDGET_KP;
-  if (key == "uv") return HOME_WIDGET_UV;
-  if (key == "wind") return HOME_WIDGET_WIND;
-  if (key == "sun") return HOME_WIDGET_SUN;
+HomeWidgetType homeWidgetFromKey(const String &key)
+{
+  if (key == "week")
+    return HOME_WIDGET_WEEK;
+  if (key == "timer")
+    return HOME_WIDGET_TIMER;
+  if (key == "rain")
+    return HOME_WIDGET_RAIN;
+  if (key == "outdoor")
+    return HOME_WIDGET_OUTDOOR;
+  if (key == "kp")
+    return HOME_WIDGET_KP;
+  if (key == "uv")
+    return HOME_WIDGET_UV;
+  if (key == "wind")
+    return HOME_WIDGET_WIND;
+  if (key == "sun")
+    return HOME_WIDGET_SUN;
   return HOME_WIDGET_WEEK;
 }
 
-const char* homeSlotLabel(int slot) {
-  switch (slot) {
-    case 0: return "Top left";
-    case 1: return "Top right";
-    case 2: return "Bottom left";
-    case 3: return "Bottom right";
-    default: return "Slot";
+const char *homeSlotLabel(int slot)
+{
+  switch (slot)
+  {
+  case 0:
+    return "Top left";
+  case 1:
+    return "Top right";
+  case 2:
+    return "Bottom left";
+  case 3:
+    return "Bottom right";
+  default:
+    return "Slot";
   }
 }
 
-void getHomeSlotRect(int slot, int& x, int& y, int& w, int& h) {
+void getHomeSlotRect(int slot, int &x, int &y, int &w, int &h)
+{
   const int xs[HOME_SLOT_COUNT] = {8, 124, 8, 124};
   const int ys[HOME_SLOT_COUNT] = {HOME_GRID_Y1, HOME_GRID_Y1, HOME_GRID_Y2, HOME_GRID_Y2};
   x = xs[slot];
@@ -261,34 +296,55 @@ void getHomeSlotRect(int slot, int& x, int& y, int& w, int& h) {
   h = HOME_WIDGET_H;
 }
 
-void appendHomeWidgetOptions(String& page, const String& selectedKey) {
+void appendHomeWidgetOptions(String &page, const String &selectedKey)
+{
   const HomeWidgetType types[] = {
-    HOME_WIDGET_WEEK,
-    HOME_WIDGET_TIMER,
-    HOME_WIDGET_RAIN,
-    HOME_WIDGET_OUTDOOR,
-    HOME_WIDGET_KP,
-    HOME_WIDGET_UV,
-    HOME_WIDGET_WIND,
-    HOME_WIDGET_SUN
-  };
+      HOME_WIDGET_WEEK,
+      HOME_WIDGET_TIMER,
+      HOME_WIDGET_RAIN,
+      HOME_WIDGET_OUTDOOR,
+      HOME_WIDGET_KP,
+      HOME_WIDGET_UV,
+      HOME_WIDGET_WIND,
+      HOME_WIDGET_SUN};
 
-  for (HomeWidgetType type : types) {
-    const char* key = homeWidgetKey(type);
+  for (HomeWidgetType type : types)
+  {
+    const char *key = homeWidgetKey(type);
     page += "<option value='";
     page += key;
     page += "'";
-    if (selectedKey == key) page += " selected";
+    if (selectedKey == key)
+      page += " selected";
     page += ">";
     page += homeWidgetLabel(type);
     page += "</option>";
   }
 }
 
-void clearHomeSlotCaches() {
-  for (int i = 0; i < HOME_SLOT_COUNT; i++) {
+void clearHomeSlotCaches()
+{
+  for (int i = 0; i < HOME_SLOT_COUNT; i++)
     cacheHomeSlots[i] = "";
-  }
+}
+
+void invalidateAllCaches()
+{
+  cacheClock = "";
+  cacheFocusTimer = "";
+  cacheTimerMenu = "";
+  cacheTimerDone = "";
+  clearHomeSlotCaches();
+
+  lastTempText = "";
+  lastRainText = "";
+  lastKpText = "";
+  lastKpLevelText = "";
+  lastWindText = "";
+  lastWindDirText = "";
+  lastNextSunLabel = "";
+  lastNextSunTime = "";
+  lastUptimeText = "";
 }
 
 // Focus timer
@@ -326,7 +382,7 @@ static const uint32_t KP_INTERVAL_SEC = 10 * 60;
 
 // Sunrise / Sunset
 static int sunriseMin = -1;
-static int sunsetMin  = -1;
+static int sunsetMin = -1;
 static int lastSunYmd = -1;
 static time_t lastSyncTime = 0;
 
@@ -345,8 +401,8 @@ int sleepIntervalMin = 10;
 int sleepOffDelaySec = 60;
 
 const int BL_FULL = 255;
-const int BL_DIM  = 18;
-const int BL_OFF  = 0;
+const int BL_DIM = 18;
+const int BL_OFF = 0;
 const int FLASH_BL_LOW = 20;
 const int FLASH_BL_HIGH = 255;
 
@@ -357,66 +413,82 @@ int sanitizeTimerMinutes(int value);
 // =========================================================
 // HELPERS
 // =========================================================
-static int ymdFromLocal(time_t t) {
+static int ymdFromLocal(time_t t)
+{
   struct tm tmLocal;
   localtime_r(&t, &tmLocal);
   return (tmLocal.tm_year + 1900) * 10000 + (tmLocal.tm_mon + 1) * 100 + tmLocal.tm_mday;
 }
 
-static int minutesFromLocalEpoch(time_t t) {
+static int minutesFromLocalEpoch(time_t t)
+{
   struct tm tmLocal;
   localtime_r(&t, &tmLocal);
   return tmLocal.tm_hour * 60 + tmLocal.tm_min;
 }
 
-static int minutesNowLocal() {
+static int minutesNowLocal()
+{
   time_t now = time(nullptr);
   struct tm tmNow;
   localtime_r(&now, &tmNow);
   return tmNow.tm_hour * 60 + tmNow.tm_min;
 }
 
-static String wifiStatusText() {
-  if (!wifiEnabled) return "Disabled";
+static String wifiStatusText()
+{
+  if (!wifiEnabled)
+    return "Disabled";
   return WiFi.status() == WL_CONNECTED ? "Online" : "Offline";
 }
 
-static String signalText() {
-  if (!wifiEnabled || WiFi.status() != WL_CONNECTED) return "-- dBm";
+static String signalText()
+{
+  if (!wifiEnabled || WiFi.status() != WL_CONNECTED)
+    return "-- dBm";
   return String(WiFi.RSSI()) + " dBm";
 }
 
-static String ipText() {
-  if (!wifiEnabled || WiFi.status() != WL_CONNECTED) return "-";
+static String ipText()
+{
+  if (!wifiEnabled || WiFi.status() != WL_CONNECTED)
+    return "-";
   return WiFi.localIP().toString();
 }
 
-static bool useUsRegionFormat() {
+static bool useUsRegionFormat()
+{
   return regionFormatKey == "us";
 }
 
-static String formatClockParts(const struct tm& tmValue, bool withSeconds) {
+static String formatClockParts(const struct tm &tmValue, bool withSeconds)
+{
   char buf[20];
-  const char* pattern = useUsRegionFormat()
-    ? (withSeconds ? "%I:%M:%S %p" : "%I:%M %p")
-    : (withSeconds ? "%H:%M:%S" : "%H:%M");
+  const char *pattern = useUsRegionFormat()
+                            ? (withSeconds ? "%I:%M:%S %p" : "%I:%M %p")
+                            : (withSeconds ? "%H:%M:%S" : "%H:%M");
   strftime(buf, sizeof(buf), pattern, &tmValue);
   return String(buf);
 }
 
-static String formatDateParts(const struct tm& tmValue) {
+static String formatDateParts(const struct tm &tmValue)
+{
   char buf[32];
   strftime(buf, sizeof(buf), useUsRegionFormat() ? "%a %m/%d/%Y" : "%a %d.%m.%Y", &tmValue);
   return String(buf);
 }
 
-static String formatMinuteOfDay(int minOfDay) {
-  if (minOfDay < 0) return "--:--";
-  if (useUsRegionFormat()) {
+static String formatMinuteOfDay(int minOfDay)
+{
+  if (minOfDay < 0)
+    return "--:--";
+  if (useUsRegionFormat())
+  {
     int hour24 = minOfDay / 60;
     int minute = minOfDay % 60;
     int hour12 = hour24 % 12;
-    if (hour12 == 0) hour12 = 12;
+    if (hour12 == 0)
+      hour12 = 12;
     char buf[12];
     snprintf(buf, sizeof(buf), "%d:%02d %s", hour12, minute, hour24 >= 12 ? "PM" : "AM");
     return String(buf);
@@ -426,10 +498,13 @@ static String formatMinuteOfDay(int minOfDay) {
   return String(buf);
 }
 
-static String tempText() {
-  if (isnan(tempC)) return unitKey == "imperial" ? "--.-F" : "--.-C";
+static String tempText()
+{
+  if (isnan(tempC))
+    return unitKey == "imperial" ? "--.-F" : "--.-C";
 
-  if (unitKey == "imperial") {
+  if (unitKey == "imperial")
+  {
     float f = tempC * 9.0f / 5.0f + 32.0f;
     return String(f, 1) + "F";
   }
@@ -437,10 +512,13 @@ static String tempText() {
   return String(tempC, 1) + "C";
 }
 
-static String formatDisplayTemp(float value) {
-  if (isnan(value)) return "--";
+static String formatDisplayTemp(float value)
+{
+  if (isnan(value))
+    return "--";
 
-  if (unitKey == "imperial") {
+  if (unitKey == "imperial")
+  {
     float f = value * 9.0f / 5.0f + 32.0f;
     return String((int)roundf(f)) + "F";
   }
@@ -448,14 +526,18 @@ static String formatDisplayTemp(float value) {
   return String((int)roundf(value)) + "C";
 }
 
-static String tempRangeText() {
+static String tempRangeText()
+{
   return "H:" + formatDisplayTemp(tempMaxC) + "  L:" + formatDisplayTemp(tempMinC);
 }
 
-static String rainText() {
-  if (isnan(precipMm)) return unitKey == "imperial" ? "--.--in" : "--.-mm";
+static String rainText()
+{
+  if (isnan(precipMm))
+    return unitKey == "imperial" ? "--.--in" : "--.-mm";
 
-  if (unitKey == "imperial") {
+  if (unitKey == "imperial")
+  {
     float inches = precipMm / 25.4f;
     return String(inches, 2) + "in";
   }
@@ -463,10 +545,13 @@ static String rainText() {
   return String(precipMm, 1) + "mm";
 }
 
-static String windText() {
-  if (isnan(windSpeedMs)) return unitKey == "imperial" ? "--.-mph" : "--.-m/s";
+static String windText()
+{
+  if (isnan(windSpeedMs))
+    return unitKey == "imperial" ? "--.-mph" : "--.-m/s";
 
-  if (unitKey == "imperial") {
+  if (unitKey == "imperial")
+  {
     float mph = windSpeedMs * 2.236936f;
     return String(mph, 1) + "mph";
   }
@@ -474,46 +559,65 @@ static String windText() {
   return String(windSpeedMs, 1) + "m/s";
 }
 
-static String windDirectionText() {
-  if (isnan(windDirectionDeg)) return "--";
+static String windDirectionText()
+{
+  if (isnan(windDirectionDeg))
+    return "--";
 
-  const char* dirs[] = {"N", "NE", "E", "SE", "S", "SW", "W", "NW"};
+  const char *dirs[] = {"N", "NE", "E", "SE", "S", "SW", "W", "NW"};
   int idx = (int)roundf(windDirectionDeg / 45.0f) % 8;
   return String(dirs[idx]) + " " + String((int)roundf(windDirectionDeg)) + "deg";
 }
 
-static String kpText() {
+static String kpText()
+{
   return isnan(kpIndex) ? "Kp --" : "Kp " + String(kpIndex, 1);
 }
 
-static String kpLevelText() {
-  if (isnan(kpIndex)) return "--";
-  if (kpIndex < 3.0f) return "Low";
-  if (kpIndex < 5.0f) return "Medium";
-  if (kpIndex < 7.0f) return "High";
+static String kpLevelText()
+{
+  if (isnan(kpIndex))
+    return "--";
+  if (kpIndex < 3.0f)
+    return "Low";
+  if (kpIndex < 5.0f)
+    return "Medium";
+  if (kpIndex < 7.0f)
+    return "High";
   return "Extreme";
 }
 
-static String uvText() {
+static String uvText()
+{
   return isnan(uvIndex) ? "UV --" : "UV " + String(uvIndex, 1);
 }
 
-static String uvLevelText() {
-  if (isnan(uvIndex)) return "--";
-  if (uvIndex < 3.0f) return "Low";
-  if (uvIndex < 6.0f) return "Moderate";
-  if (uvIndex < 8.0f) return "High";
-  if (uvIndex < 11.0f) return "Very High";
+static String uvLevelText()
+{
+  if (isnan(uvIndex))
+    return "--";
+  if (uvIndex < 3.0f)
+    return "Low";
+  if (uvIndex < 6.0f)
+    return "Moderate";
+  if (uvIndex < 8.0f)
+    return "High";
+  if (uvIndex < 11.0f)
+    return "Very High";
   return "Extreme";
 }
 
-static uint16_t statusColor() {
-  if (textColorKey != "standard") return COL_TEXT;
-  if (!wifiEnabled) return COL_YELLOW;
+static uint16_t statusColor()
+{
+  if (textColorKey != "standard")
+    return COL_TEXT;
+  if (!wifiEnabled)
+    return COL_YELLOW;
   return WiFi.status() == WL_CONNECTED ? COL_GREEN : COL_RED;
 }
 
-static String uptimeText() {
+static String uptimeText()
+{
   unsigned long seconds = millis() / 1000UL;
   unsigned long days = seconds / 86400UL;
   seconds %= 86400UL;
@@ -521,42 +625,60 @@ static String uptimeText() {
   seconds %= 3600UL;
   unsigned long minutes = seconds / 60UL;
 
-  if (days > 0) return String(days) + "d " + String(hours) + "h";
-  if (hours > 0) return String(hours) + "h " + String(minutes) + "m";
+  if (days > 0)
+    return String(days) + "d " + String(hours) + "h";
+  if (hours > 0)
+    return String(hours) + "h " + String(minutes) + "m";
   return String(minutes) + "m";
 }
 
-static String nextSunLabel() {
+static String nextSunLabel()
+{
   int nowMin = minutesNowLocal();
-  if (sunriseMin < 0 || sunsetMin < 0) return "Sun";
-  if (nowMin < sunriseMin) return "Sunrise";
-  if (nowMin < sunsetMin) return "Sunset";
+  if (sunriseMin < 0 || sunsetMin < 0)
+    return "Sun";
+  if (nowMin < sunriseMin)
+    return "Sunrise";
+  if (nowMin < sunsetMin)
+    return "Sunset";
   return "Sunrise";
 }
 
-static String nextSunTimeText() {
+static String nextSunTimeText()
+{
   int nowMin = minutesNowLocal();
-  if (sunriseMin < 0 || sunsetMin < 0) return "--:--";
-  if (nowMin < sunriseMin) return formatMinuteOfDay(sunriseMin);
-  if (nowMin < sunsetMin) return formatMinuteOfDay(sunsetMin);
+  if (sunriseMin < 0 || sunsetMin < 0)
+    return "--:--";
+  if (nowMin < sunriseMin)
+    return formatMinuteOfDay(sunriseMin);
+  if (nowMin < sunsetMin)
+    return formatMinuteOfDay(sunsetMin);
   return formatMinuteOfDay(sunriseMin);
 }
 
-static String htmlEscape(const String& s) {
+static String htmlEscape(const String &s)
+{
   String out;
   out.reserve(s.length());
-  for (size_t i = 0; i < s.length(); i++) {
+  for (size_t i = 0; i < s.length(); i++)
+  {
     char c = s[i];
-    if (c == '&') out += "&amp;";
-    else if (c == '<') out += "&lt;";
-    else if (c == '>') out += "&gt;";
-    else if (c == '"') out += "&quot;";
-    else out += c;
+    if (c == '&')
+      out += "&amp;";
+    else if (c == '<')
+      out += "&lt;";
+    else if (c == '>')
+      out += "&gt;";
+    else if (c == '"')
+      out += "&quot;";
+    else
+      out += c;
   }
   return out;
 }
 
-static String cssColorFrom565(uint16_t color) {
+static String cssColorFrom565(uint16_t color)
+{
   uint8_t r = ((color >> 11) & 0x1F) * 255 / 31;
   uint8_t g = ((color >> 5) & 0x3F) * 255 / 63;
   uint8_t b = (color & 0x1F) * 255 / 31;
@@ -565,37 +687,82 @@ static String cssColorFrom565(uint16_t color) {
   return String(buf);
 }
 
-static String accentPreviewCss(const String& key) {
-  if (key == "standard") return cssColorFrom565(0xEF7D);
-  if (key == "ice")      return cssColorFrom565(0xEFFF);
-  if (key == "white")    return cssColorFrom565(TFT_WHITE);
-  if (key == "cyan")     return cssColorFrom565(0x5EFA);
-  if (key == "mint")     return cssColorFrom565(0x07F0);
-  if (key == "green")    return cssColorFrom565(TFT_GREEN);
-  if (key == "blue")     return cssColorFrom565(0x3D9F);
-  if (key == "purple")   return cssColorFrom565(0xA2F5);
-  if (key == "pink")     return cssColorFrom565(0xF97F);
-  if (key == "orange")   return cssColorFrom565(0xFD20);
-  if (key == "amber")    return cssColorFrom565(0xFEA0);
-  if (key == "red")      return cssColorFrom565(TFT_RED);
-  return cssColorFrom565(0xEF7D);
+struct AccentDef
+{
+  const char* key;
+  uint16_t color;  // accent and text base
+  uint16_t dim;    // text dim variant
+};
+
+struct BgPaletteDef
+{
+  const char* key;
+  uint16_t bg;
+  uint16_t panel;
+  uint16_t panel_alt;
+  uint16_t stroke;
+};
+
+static const AccentDef ACCENT_PALETTE[] = {
+  {"standard", 0xEF7D,    0x94B2},
+  {"ice",      0xEFFF,    0x9D7F},
+  {"white",    TFT_WHITE, 0xBDF7},
+  {"cyan",     0x5EFA,    0x3D96},
+  {"mint",     0x07F0,    0x05EC},
+  {"green",    TFT_GREEN, 0x86E8},
+  {"blue",     0x3D9F,    0x22B1},
+  {"purple",   0xA2F5,    0x79ED},
+  {"pink",     0xF97F,    0xC2F1},
+  {"orange",   0xFD20,    0xBA26},
+  {"amber",    0xFEA0,    0xBCE0},
+  {"red",      TFT_RED,   0xB9E7},
+};
+static const int ACCENT_PALETTE_COUNT = sizeof(ACCENT_PALETTE) / sizeof(ACCENT_PALETTE[0]);
+
+static const BgPaletteDef BG_PALETTE[] = {
+  {"slate",    0x08A3, 0x1106, 0x18C7, 0x31EC},
+  {"deep",     0x0000, 0x0841, 0x1082, 0x2945},
+  {"nordic",   0x0864, 0x10C6, 0x1908, 0x3A2D},
+  {"forest",   0x0208, 0x0ACB, 0x134D, 0x2D72},
+  {"coffee",   0x18A3, 0x2945, 0x39C7, 0x5A89},
+  {"soft",     0x10A2, 0x1924, 0x2145, 0x3A49},
+  {"midnight", 0x0008, 0x0011, 0x0018, 0x3A7F},
+  {"graphite", 0x1082, 0x18C3, 0x2104, 0x4208},
+  {"garnet",   0x1004, 0x1886, 0x20E8, 0x41AC},
+  {"ochre",    0x20E1, 0x3184, 0x4226, 0x632B},
+};
+static const int BG_PALETTE_COUNT = sizeof(BG_PALETTE) / sizeof(BG_PALETTE[0]);
+
+static const AccentDef* findAccent(const String& key)
+{
+  for (int i = 0; i < ACCENT_PALETTE_COUNT; i++)
+    if (key == ACCENT_PALETTE[i].key)
+      return &ACCENT_PALETTE[i];
+  return nullptr;
 }
 
-static String themePreviewCss(const String& key) {
-  if (key == "slate")    return cssColorFrom565(0x08A3);
-  if (key == "deep")     return cssColorFrom565(0x0000);
-  if (key == "nordic")   return cssColorFrom565(0x0864);
-  if (key == "forest")   return cssColorFrom565(0x0208);
-  if (key == "coffee")   return cssColorFrom565(0x18A3);
-  if (key == "soft")     return cssColorFrom565(0x10A2);
-  if (key == "midnight") return cssColorFrom565(0x0008);
-  if (key == "graphite") return cssColorFrom565(0x1082);
-  if (key == "garnet")   return cssColorFrom565(0x1004);
-  if (key == "ochre")    return cssColorFrom565(0x20E1);
-  return cssColorFrom565(0x08A3);
+static const BgPaletteDef* findBg(const String& key)
+{
+  for (int i = 0; i < BG_PALETTE_COUNT; i++)
+    if (key == BG_PALETTE[i].key)
+      return &BG_PALETTE[i];
+  return nullptr;
 }
 
-static String formatTimerClock(unsigned long totalSec) {
+static String accentPreviewCss(const String &key)
+{
+  const AccentDef* def = findAccent(key);
+  return cssColorFrom565(def ? def->color : ACCENT_PALETTE[0].color);
+}
+
+static String themePreviewCss(const String &key)
+{
+  const BgPaletteDef* def = findBg(key);
+  return cssColorFrom565(def ? def->bg : BG_PALETTE[0].bg);
+}
+
+static String formatTimerClock(unsigned long totalSec)
+{
   unsigned long minutes = totalSec / 60UL;
   unsigned long seconds = totalSec % 60UL;
 
@@ -604,28 +771,37 @@ static String formatTimerClock(unsigned long totalSec) {
   return String(buf);
 }
 
-static String focusHintText() {
-  if (focusTimerFinished) return "Tap to reset";
-  if (focusTimerRunning) return String((focusDurationSec / 60UL)) + " min session";
+static String focusHintText()
+{
+  if (focusTimerFinished)
+    return "Tap to reset";
+  if (focusTimerRunning)
+    return String((focusDurationSec / 60UL)) + " min session";
   return "Tap to start";
 }
 
-static String formatElapsedText(unsigned long totalSec) {
+static String formatElapsedText(unsigned long totalSec)
+{
   unsigned long minutes = totalSec / 60UL;
-  if (minutes == 0) return "< 1 minute elapsed";
-  if (minutes == 1) return "1 minute elapsed";
+  if (minutes == 0)
+    return "< 1 minute elapsed";
+  if (minutes == 1)
+    return "1 minute elapsed";
   return String(minutes) + " minutes elapsed";
 }
 
-static String lastSyncText() {
-  if (lastSyncTime <= 0) return "Sync --:--";
+static String lastSyncText()
+{
+  if (lastSyncTime <= 0)
+    return "Sync --:--";
 
   struct tm tmSync;
   localtime_r(&lastSyncTime, &tmSync);
   return "Sync " + formatClockParts(tmSync, false);
 }
 
-static String weekNumberText() {
+static String weekNumberText()
+{
   time_t now = time(nullptr);
   struct tm tmNow;
   localtime_r(&now, &tmNow);
@@ -634,8 +810,10 @@ static String weekNumberText() {
   return String(buf);
 }
 
-static String timerDoneCountdownText() {
-  if (!timerDoneDialogOpen) return "";
+static String timerDoneCountdownText()
+{
+  if (!timerDoneDialogOpen)
+    return "";
 
   unsigned long elapsedMs = millis() - timerDoneDialogStartedMs;
   unsigned long remainingMs = (elapsedMs >= TIMER_DONE_DIALOG_MS) ? 0 : (TIMER_DONE_DIALOG_MS - elapsedMs);
@@ -643,15 +821,18 @@ static String timerDoneCountdownText() {
   return String("Auto close in ") + String(remainingSec) + "s";
 }
 
-static String homeTitleText() {
+static String homeTitleText()
+{
   return buddyNickname.length() > 0 ? buddyNickname : "Deskbuddy";
 }
 
-int sanitizeTimerMinutes(int value) {
+int sanitizeTimerMinutes(int value)
+{
   return constrain(value, 1, 180);
 }
 
-void resetFocusTimer() {
+void resetFocusTimer()
+{
   focusTimerRunning = false;
   focusTimerFinished = false;
   focusMenuOpen = false;
@@ -667,7 +848,8 @@ void resetFocusTimer() {
   cacheTimerDoneFlash = "";
 }
 
-void startFocusTimer(unsigned long minutes) {
+void startFocusTimer(unsigned long minutes)
+{
   focusDurationSec = minutes * 60UL;
   focusRemainingSec = focusDurationSec;
   focusEndMs = millis() + (focusDurationSec * 1000UL);
@@ -683,18 +865,22 @@ void startFocusTimer(unsigned long minutes) {
   cacheTimerDoneFlash = "";
 }
 
-void dismissTimerDoneDialog() {
-  if (!timerDoneDialogOpen) return;
+void dismissTimerDoneDialog()
+{
+  if (!timerDoneDialogOpen)
+    return;
   timerDoneDialogOpen = false;
   timerDoneDialogStartedMs = 0;
   cacheTimerDone = "";
   cacheTimerDoneCountdown = "";
   cacheTimerDoneFlash = "";
-  if (!sleepDimmed && !sleepOff) setBacklight(BL_FULL);
+  if (!sleepDimmed && !sleepOff)
+    setBacklight(BL_FULL);
   pageDirty = true;
 }
 
-void openTimerDoneDialog() {
+void openTimerDoneDialog()
+{
   timerDoneDialogOpen = true;
   timerDoneDialogStartedMs = millis();
   cacheTimerDone = "";
@@ -702,11 +888,14 @@ void openTimerDoneDialog() {
   wakeDisplay();
 }
 
-void updateFocusTimerState() {
-  if (!focusTimerRunning) return;
+void updateFocusTimerState()
+{
+  if (!focusTimerRunning)
+    return;
 
   unsigned long now = millis();
-  if ((long)(focusEndMs - now) <= 0) {
+  if ((long)(focusEndMs - now) <= 0)
+  {
     focusRemainingSec = 0;
     focusTimerRunning = false;
     focusTimerFinished = true;
@@ -720,50 +909,63 @@ void updateFocusTimerState() {
 
   unsigned long remainingMs = focusEndMs - now;
   unsigned long nextRemainingSec = (remainingMs + 999UL) / 1000UL;
-  if (nextRemainingSec != focusRemainingSec) {
+  if (nextRemainingSec != focusRemainingSec)
+  {
     focusRemainingSec = nextRemainingSec;
     cacheFocusTimer = "";
     clearHomeSlotCaches();
   }
 }
 
-void updateTimerDoneDialogState() {
-  if (!timerDoneDialogOpen) return;
-  if (millis() - timerDoneDialogStartedMs >= TIMER_DONE_DIALOG_MS) {
+void updateTimerDoneDialogState()
+{
+  if (!timerDoneDialogOpen)
+    return;
+  if (millis() - timerDoneDialogStartedMs >= TIMER_DONE_DIALOG_MS)
+  {
     dismissTimerDoneDialog();
   }
 }
 
-void setBacklight(int value) {
+void setBacklight(int value)
+{
   value = constrain(value, 0, 255);
   analogWrite(BACKLIGHT_PIN, value);
 }
 
-void wakeDisplay(bool clearManualMode) {
+void wakeDisplay(bool clearManualMode)
+{
   sleepDimmed = false;
   sleepOff = false;
-  if (clearManualMode) manualDimMode = false;
+  if (clearManualMode)
+    manualDimMode = false;
   lastInteractionMs = millis();
   setBacklight(BL_FULL);
   pageDirty = true;
 }
 
-void enterSleepDim() {
-  if (sleepDimmed || sleepOff || manualDimMode) return;
+void enterSleepDim()
+{
+  if (sleepDimmed || sleepOff || manualDimMode)
+    return;
   sleepDimmed = true;
   setBacklight(BL_DIM);
 }
 
-void enterSleepOff() {
-  if (sleepOff) return;
+void enterSleepOff()
+{
+  if (sleepOff)
+    return;
   sleepOff = true;
   sleepDimmed = true;
   setBacklight(BL_OFF);
   pageDirty = true;
 }
 
-void toggleSleepMode() {
-  if (manualDimMode) {
+void toggleSleepMode()
+{
+  if (manualDimMode)
+  {
     wakeDisplay();
     return;
   }
@@ -775,19 +977,24 @@ void toggleSleepMode() {
   pageDirty = true;
 }
 
-void handleAutoSleep() {
-  if (focusMenuOpen || timerDoneDialogOpen) return;
-  if (sleepIntervalMin <= 0) return;
+void handleAutoSleep()
+{
+  if (focusMenuOpen || timerDoneDialogOpen)
+    return;
+  if (sleepIntervalMin <= 0)
+    return;
 
   unsigned long now = millis();
   unsigned long dimAfterMs = (unsigned long)sleepIntervalMin * 60UL * 1000UL;
   unsigned long offAfterMs = dimAfterMs + ((unsigned long)sleepOffDelaySec * 1000UL);
 
-  if (!sleepDimmed && !sleepOff && now - lastInteractionMs > dimAfterMs) {
+  if (!sleepDimmed && !sleepOff && now - lastInteractionMs > dimAfterMs)
+  {
     enterSleepDim();
   }
 
-  if (sleepDimmed && !sleepOff && now - lastInteractionMs > offAfterMs) {
+  if (sleepDimmed && !sleepOff && now - lastInteractionMs > offAfterMs)
+  {
     enterSleepOff();
   }
 }
@@ -795,116 +1002,81 @@ void handleAutoSleep() {
 // =========================================================
 // THEME / SETTINGS
 // =========================================================
-void applyThemeByKey(const String& accentKey, const String& bgKey) {
-  if (accentKey == "standard")    COL_ACCENT = 0xEF7D;
-  else if (accentKey == "cyan")   COL_ACCENT = 0x5EFA;
-  else if (accentKey == "ice")    COL_ACCENT = 0xEFFF;
-  else if (accentKey == "white")  COL_ACCENT = TFT_WHITE;
-  else if (accentKey == "mint")   COL_ACCENT = 0x07F0;
-  else if (accentKey == "green")  COL_ACCENT = TFT_GREEN;
-  else if (accentKey == "blue")   COL_ACCENT = 0x3D9F;
-  else if (accentKey == "purple") COL_ACCENT = 0xA2F5;
-  else if (accentKey == "pink")   COL_ACCENT = 0xF97F;
-  else if (accentKey == "orange") COL_ACCENT = 0xFD20;
-  else if (accentKey == "amber")  COL_ACCENT = 0xFEA0;
-  else if (accentKey == "red")    COL_ACCENT = TFT_RED;
-  else                            COL_ACCENT = 0x5EFA;
+void applyThemeByKey(const String &accentKey, const String &bgKey)
+{
+  const AccentDef* accent = findAccent(accentKey);
+  COL_ACCENT = accent ? accent->color : findAccent("cyan")->color;
 
-  if (bgKey == "slate") {
-    COL_BG = 0x08A3; COL_PANEL = 0x1106; COL_PANEL_ALT = 0x18C7; COL_STROKE = 0x31EC;
-  } else if (bgKey == "deep") {
-    COL_BG = 0x0000; COL_PANEL = 0x0841; COL_PANEL_ALT = 0x1082; COL_STROKE = 0x2945;
-  } else if (bgKey == "nordic") {
-    COL_BG = 0x0864; COL_PANEL = 0x10C6; COL_PANEL_ALT = 0x1908; COL_STROKE = 0x3A2D;
-  } else if (bgKey == "forest") {
-    COL_BG = 0x0208; COL_PANEL = 0x0ACB; COL_PANEL_ALT = 0x134D; COL_STROKE = 0x2D72;
-  } else if (bgKey == "coffee") {
-    COL_BG = 0x18A3; COL_PANEL = 0x2945; COL_PANEL_ALT = 0x39C7; COL_STROKE = 0x5A89;
-  } else if (bgKey == "soft") {
-    COL_BG = 0x10A2; COL_PANEL = 0x1924; COL_PANEL_ALT = 0x2145; COL_STROKE = 0x3A49;
-  } else if (bgKey == "midnight") {
-    COL_BG = 0x0008; COL_PANEL = 0x0011; COL_PANEL_ALT = 0x0018; COL_STROKE = 0x3A7F;
-  } else if (bgKey == "graphite") {
-    COL_BG = 0x1082; COL_PANEL = 0x18C3; COL_PANEL_ALT = 0x2104; COL_STROKE = 0x4208;
-  } else if (bgKey == "garnet") {
-    COL_BG = 0x1004; COL_PANEL = 0x1886; COL_PANEL_ALT = 0x20E8; COL_STROKE = 0x41AC;
-  } else if (bgKey == "ochre") {
-    COL_BG = 0x20E1; COL_PANEL = 0x3184; COL_PANEL_ALT = 0x4226; COL_STROKE = 0x632B;
-  } else {
-    COL_BG = 0x08A3; COL_PANEL = 0x1106; COL_PANEL_ALT = 0x18C7; COL_STROKE = 0x31EC;
-  }
+  const BgPaletteDef* bg = findBg(bgKey);
+  if (!bg)
+    bg = &BG_PALETTE[0];
+  COL_BG        = bg->bg;
+  COL_PANEL     = bg->panel;
+  COL_PANEL_ALT = bg->panel_alt;
+  COL_STROKE    = bg->stroke;
 }
 
-void applyTextColorByKey(const String& key) {
-  textColorKey = key;
-
-  if (key == "standard") {
-    COL_TEXT = 0xEF7D; COL_DIM  = 0x94B2;
-  } else if (key == "white") {
-    COL_TEXT = TFT_WHITE; COL_DIM = 0xBDF7;
-  } else if (key == "ice") {
-    COL_TEXT = 0xEFFF; COL_DIM = 0x9D7F;
-  } else if (key == "mint") {
-    COL_TEXT = 0x07F0; COL_DIM = 0x05EC;
-  } else if (key == "orange") {
-    COL_TEXT = 0xFD20; COL_DIM = 0xBA26;
-  } else if (key == "amber") {
-    COL_TEXT = 0xFEA0; COL_DIM = 0xBCE0;
-  } else if (key == "green") {
-    COL_TEXT = TFT_GREEN; COL_DIM = 0x86E8;
-  } else if (key == "cyan") {
-    COL_TEXT = 0x5EFA; COL_DIM = 0x3D96;
-  } else if (key == "blue") {
-    COL_TEXT = 0x3D9F; COL_DIM = 0x22B1;
-  } else if (key == "purple") {
-    COL_TEXT = 0xA2F5; COL_DIM = 0x79ED;
-  } else if (key == "red") {
-    COL_TEXT = TFT_RED; COL_DIM = 0xB9E7;
-  } else if (key == "pink") {
-    COL_TEXT = 0xF97F; COL_DIM = 0xC2F1;
-  } else {
-    COL_TEXT = 0xEF7D;
-    COL_DIM  = 0x94B2;
+void applyTextColorByKey(const String &key)
+{
+  const AccentDef* def = findAccent(key);
+  if (def)
+  {
+    textColorKey = key;
+    COL_TEXT = def->color;
+    COL_DIM  = def->dim;
+  }
+  else
+  {
     textColorKey = "standard";
+    COL_TEXT = ACCENT_PALETTE[0].color;
+    COL_DIM  = ACCENT_PALETTE[0].dim;
   }
 }
 
-void loadStoredSettings() {
+void loadStoredSettings()
+{
   prefs.begin("deskbuddy", false);
 
   String accent = prefs.getString("accent", "cyan");
-  String bg     = prefs.getString("bg", "slate");
-  String txt    = prefs.getString("text", "standard");
+  String bg = prefs.getString("bg", "slate");
+  String txt = prefs.getString("text", "standard");
 
-  notesText        = prefs.getString("notes", "No notes yet.");
-  buddyNickname    = prefs.getString("nickname", "");
-  locationName     = prefs.getString("locname", "Berlin");
-  LAT              = prefs.getFloat("lat", 52.5200f);
-  LNG              = prefs.getFloat("lng", 13.4050f);
+  notesText = prefs.getString("notes", "No notes yet.");
+  buddyNickname = prefs.getString("nickname", "");
+  locationName = prefs.getString("locname", "Berlin");
+  LAT = prefs.getFloat("lat", 52.5200f);
+  LNG = prefs.getFloat("lng", 13.4050f);
   sleepIntervalMin = prefs.getInt("sleepMin", 10);
-  unitKey          = prefs.getString("units", "metric");
-  regionFormatKey  = prefs.getString("region", "europe");
+  unitKey = prefs.getString("units", "metric");
+  regionFormatKey = prefs.getString("region", "europe");
   flashModeEnabled = prefs.getBool("flashMode", false);
-  wifiEnabled      = prefs.getBool("wifiEnabled", true);
+  wifiEnabled = prefs.getBool("wifiEnabled", true);
 
-  for (int i = 0; i < HOME_SLOT_COUNT; i++) {
-    String key = String("homeSlot") + String(i);
-    homeWidgetSlots[i] = homeWidgetFromKey(prefs.getString(key.c_str(), homeWidgetKey(homeWidgetSlots[i])));
+  for (int i = 0; i < HOME_SLOT_COUNT; i++)
+  {
+    char key[12];
+    snprintf(key, sizeof(key), "homeSlot%d", i);
+    homeWidgetSlots[i] = homeWidgetFromKey(prefs.getString(key, homeWidgetKey(homeWidgetSlots[i])));
   }
 
-  for (int i = 0; i < 6; i++) {
-    String key = String("timer") + String(i);
-    timerPresetMin[i] = sanitizeTimerMinutes(prefs.getInt(key.c_str(), timerPresetMin[i]));
+  for (int i = 0; i < 6; i++)
+  {
+    char key[10];
+    snprintf(key, sizeof(key), "timer%d", i);
+    timerPresetMin[i] = sanitizeTimerMinutes(prefs.getInt(key, timerPresetMin[i]));
   }
 
-  if (unitKey != "metric" && unitKey != "imperial") unitKey = "metric";
-  if (regionFormatKey != "europe" && regionFormatKey != "us") regionFormatKey = "europe";
+  if (unitKey != "metric" && unitKey != "imperial")
+    unitKey = "metric";
+  if (regionFormatKey != "europe" && regionFormatKey != "us")
+    regionFormatKey = "europe";
   buddyNickname.trim();
   applyThemeByKey(accent, bg);
   applyTextColorByKey(txt);
 }
 
-void resetDataCaches() {
+void resetDataCaches()
+{
   tempC = NAN;
   precipMm = NAN;
   windSpeedMs = NAN;
@@ -922,11 +1094,14 @@ void resetDataCaches() {
 // =========================================================
 // TOUCH
 // =========================================================
-bool readTouchXY(int& sx, int& sy) {
-  if (!ts.touched()) return false;
+bool readTouchXY(int &sx, int &sy)
+{
+  if (!ts.touched())
+    return false;
 
   TS_Point p = ts.getPoint();
-  if (p.z < 80 || p.z > 4000) return false;
+  if (p.z < 80 || p.z > 4000)
+    return false;
 
   int x = map(p.x, TOUCH_X_MIN, TOUCH_X_MAX, 0, SCREEN_W);
   int y = map(p.y, TOUCH_Y_MIN, TOUCH_Y_MAX, 0, SCREEN_H);
@@ -934,28 +1109,38 @@ bool readTouchXY(int& sx, int& sy) {
   x = constrain(x, 0, SCREEN_W - 1);
   y = constrain(y, 0, SCREEN_H - 1);
 
-  if (TOUCH_SWAP_XY) { int tmp = x; x = y; y = tmp; }
-  if (TOUCH_FLIP_X)  x = (SCREEN_W - 1) - x;
-  if (TOUCH_FLIP_Y)  y = (SCREEN_H - 1) - y;
+  if (TOUCH_SWAP_XY)
+  {
+    int tmp = x;
+    x = y;
+    y = tmp;
+  }
+  if (TOUCH_FLIP_X)
+    x = (SCREEN_W - 1) - x;
+  if (TOUCH_FLIP_Y)
+    y = (SCREEN_H - 1) - y;
 
   sx = x;
   sy = y;
   return true;
 }
 
-bool touchNewPress(int& tx, int& ty) {
+bool touchNewPress(int &tx, int &ty)
+{
   static bool wasDown = false;
   static unsigned long lastPressMs = 0;
 
   bool down = false;
   int x = 0, y = 0;
 
-  if (readTouchXY(x, y)) down = true;
+  if (readTouchXY(x, y))
+    down = true;
 
   bool fire = false;
   unsigned long now = millis();
 
-  if (down && !wasDown && (now - lastPressMs > 220)) {
+  if (down && !wasDown && (now - lastPressMs > 220))
+  {
     fire = true;
     lastPressMs = now;
     tx = x;
@@ -969,55 +1154,80 @@ bool touchNewPress(int& tx, int& ty) {
 // =========================================================
 // API
 // =========================================================
-bool fetchSunriseSunset() {
-  if (WiFi.status() != WL_CONNECTED) return false;
+// Single shared TLS client across all fetchers — avoids ~6KB stack alloc per call
+// and the heavy churn that comes with creating/destroying WiFiClientSecure repeatedly.
+static bool httpsGetBody(const String &url, String &body)
+{
+  if (WiFi.status() != WL_CONNECTED)
+    return false;
 
-  WiFiClientSecure client;
-  client.setInsecure();
-
-  String url = String("https://api.sunrise-sunset.org/json?lat=") + String(LAT, 4) +
-               "&lng=" + String(LNG, 4) + "&formatted=0";
+  static WiFiClientSecure client;
+  static bool clientReady = false;
+  if (!clientReady)
+  {
+    client.setInsecure();
+    clientReady = true;
+  }
 
   HTTPClient http;
-  if (!http.begin(client, url)) return false;
+  if (!http.begin(client, url))
+    return false;
 
   int code = http.GET();
-  if (code != 200) {
+  if (code != 200)
+  {
     http.end();
     return false;
   }
 
-  String body = http.getString();
+  body = http.getString();
   http.end();
+  return true;
+}
+
+bool fetchSunriseSunset()
+{
+  String url = String("https://api.sunrise-sunset.org/json?lat=") + String(LAT, 4) +
+               "&lng=" + String(LNG, 4) + "&formatted=0";
+
+  String body;
+  if (!httpsGetBody(url, body))
+    return false;
 
   JsonDocument doc;
-  if (deserializeJson(doc, body)) return false;
+  if (deserializeJson(doc, body))
+    return false;
 
-  const char* sunriseStr = doc["results"]["sunrise"];
-  const char* sunsetStr  = doc["results"]["sunset"];
-  if (!sunriseStr || !sunsetStr) return false;
+  const char *sunriseStr = doc["results"]["sunrise"];
+  const char *sunsetStr = doc["results"]["sunset"];
+  if (!sunriseStr || !sunsetStr)
+    return false;
 
-  auto parseIsoToEpochUTC = [](const char* iso) -> time_t {
+  auto parseIsoToEpochUTC = [](const char *iso) -> time_t
+  {
     int Y, M, D, h, m, s;
-    if (sscanf(iso, "%d-%d-%dT%d:%d:%d", &Y, &M, &D, &h, &m, &s) != 6) return (time_t)-1;
+    if (sscanf(iso, "%d-%d-%dT%d:%d:%d", &Y, &M, &D, &h, &m, &s) != 6)
+      return (time_t)-1;
 
     struct tm t{};
     t.tm_year = Y - 1900;
-    t.tm_mon  = M - 1;
+    t.tm_mon = M - 1;
     t.tm_mday = D;
     t.tm_hour = h;
-    t.tm_min  = m;
-    t.tm_sec  = s;
+    t.tm_min = m;
+    t.tm_sec = s;
 
-    char* oldTz = getenv("TZ");
+    char *oldTz = getenv("TZ");
     String old = oldTz ? String(oldTz) : String("");
 
     setenv("TZ", "UTC0", 1);
     tzset();
     time_t epoch = mktime(&t);
 
-    if (old.length()) setenv("TZ", old.c_str(), 1);
-    else unsetenv("TZ");
+    if (old.length())
+      setenv("TZ", old.c_str(), 1);
+    else
+      unsetenv("TZ");
     tzset();
 
     return epoch;
@@ -1025,31 +1235,31 @@ bool fetchSunriseSunset() {
 
   time_t srEpoch = parseIsoToEpochUTC(sunriseStr);
   time_t ssEpoch = parseIsoToEpochUTC(sunsetStr);
-  if (srEpoch < 0 || ssEpoch < 0) return false;
+  if (srEpoch < 0 || ssEpoch < 0)
+    return false;
 
   sunriseMin = minutesFromLocalEpoch(srEpoch);
-  sunsetMin  = minutesFromLocalEpoch(ssEpoch);
+  sunsetMin = minutesFromLocalEpoch(ssEpoch);
   lastSunYmd = ymdFromLocal(time(nullptr));
   lastSyncTime = time(nullptr);
   return true;
 }
 
-void ensureSunTimesForToday() {
+void ensureSunTimesForToday()
+{
   time_t nowT = time(nullptr);
   int ymd = ymdFromLocal(nowT);
 
   if ((sunriseMin < 0 || sunsetMin < 0 || ymd != lastSunYmd) &&
-      WiFi.status() == WL_CONNECTED) {
-    if (fetchSunriseSunset()) dataDirty = true;
+      WiFi.status() == WL_CONNECTED)
+  {
+    if (fetchSunriseSunset())
+      dataDirty = true;
   }
 }
 
-bool fetchWeather() {
-  if (WiFi.status() != WL_CONNECTED) return false;
-
-  WiFiClientSecure client;
-  client.setInsecure();
-
+bool fetchWeather()
+{
   String url = String("https://api.open-meteo.com/v1/forecast?latitude=") + String(LAT, 4) +
                "&longitude=" + String(LNG, 4) +
                "&current=temperature_2m,wind_speed_10m,wind_direction_10m,uv_index" +
@@ -1057,20 +1267,13 @@ bool fetchWeather() {
                "&daily=temperature_2m_max,temperature_2m_min" +
                "&forecast_days=1&timezone=auto&wind_speed_unit=ms";
 
-  HTTPClient http;
-  if (!http.begin(client, url)) return false;
-
-  int code = http.GET();
-  if (code != 200) {
-    http.end();
+  String body;
+  if (!httpsGetBody(url, body))
     return false;
-  }
-
-  String body = http.getString();
-  http.end();
 
   JsonDocument doc;
-  if (deserializeJson(doc, body)) return false;
+  if (deserializeJson(doc, body))
+    return false;
 
   tempC = doc["current"]["temperature_2m"] | NAN;
   windSpeedMs = doc["current"]["wind_speed_10m"] | NAN;
@@ -1081,13 +1284,16 @@ bool fetchWeather() {
 
   JsonArray maxTemps = doc["daily"]["temperature_2m_max"];
   JsonArray minTemps = doc["daily"]["temperature_2m_min"];
-  if (maxTemps && !maxTemps.isNull() && maxTemps.size() > 0) tempMaxC = maxTemps[0] | NAN;
-  if (minTemps && !minTemps.isNull() && minTemps.size() > 0) tempMinC = minTemps[0] | NAN;
+  if (maxTemps && !maxTemps.isNull() && maxTemps.size() > 0)
+    tempMaxC = maxTemps[0] | NAN;
+  if (minTemps && !minTemps.isNull() && minTemps.size() > 0)
+    tempMinC = minTemps[0] | NAN;
 
   JsonArray times = doc["hourly"]["time"];
   JsonArray precs = doc["hourly"]["precipitation"];
 
-  if (times && precs) {
+  if (times && precs)
+  {
     time_t nowT = time(nullptr);
     struct tm tmNow;
     localtime_r(&nowT, &tmNow);
@@ -1096,14 +1302,17 @@ bool fetchWeather() {
     strftime(key, sizeof(key), "%Y-%m-%dT%H:00", &tmNow);
 
     int idx = -1;
-    for (int i = 0; i < (int)times.size(); i++) {
-      const char* t = times[i];
-      if (t && String(t).startsWith(key)) {
+    for (int i = 0; i < (int)times.size(); i++)
+    {
+      const char *t = times[i];
+      if (t && String(t).startsWith(key))
+      {
         idx = i;
         break;
       }
     }
-    if (idx < 0) idx = 0;
+    if (idx < 0)
+      idx = 0;
     precipMm = precs[idx] | NAN;
   }
 
@@ -1112,45 +1321,38 @@ bool fetchWeather() {
   return true;
 }
 
-void ensureWeather() {
+void ensureWeather()
+{
   time_t nowT = time(nullptr);
   if ((isnan(tempC) || isnan(tempMinC) || isnan(tempMaxC) || isnan(precipMm) || isnan(windSpeedMs) || isnan(windDirectionDeg) || isnan(uvIndex) ||
        (nowT - lastWeatherFetch) > WEATHER_INTERVAL_SEC) &&
-      WiFi.status() == WL_CONNECTED) {
-    if (fetchWeather()) dataDirty = true;
+      WiFi.status() == WL_CONNECTED)
+  {
+    if (fetchWeather())
+      dataDirty = true;
   }
 }
 
-bool fetchKpIndex() {
-  if (WiFi.status() != WL_CONNECTED) return false;
-
-  WiFiClientSecure client;
-  client.setInsecure();
-
-  HTTPClient http;
-  if (!http.begin(client, "https://services.swpc.noaa.gov/products/noaa-planetary-k-index.json")) {
+bool fetchKpIndex()
+{
+  String body;
+  if (!httpsGetBody("https://services.swpc.noaa.gov/products/noaa-planetary-k-index.json", body))
     return false;
-  }
-
-  int code = http.GET();
-  if (code != 200) {
-    http.end();
-    return false;
-  }
-
-  String body = http.getString();
-  http.end();
 
   int lastRow = body.lastIndexOf('[');
-  if (lastRow < 0) return false;
+  if (lastRow < 0)
+    return false;
 
   int firstComma = body.indexOf(',', lastRow);
-  if (firstComma < 0) return false;
+  if (firstComma < 0)
+    return false;
 
   int q1 = body.indexOf('"', firstComma);
-  if (q1 < 0) return false;
+  if (q1 < 0)
+    return false;
   int q2 = body.indexOf('"', q1 + 1);
-  if (q2 < 0) return false;
+  if (q2 < 0)
+    return false;
 
   String kpStrLocal = body.substring(q1 + 1, q2);
   kpIndex = kpStrLocal.toFloat();
@@ -1160,23 +1362,28 @@ bool fetchKpIndex() {
   return true;
 }
 
-void ensureKpIndex() {
+void ensureKpIndex()
+{
   time_t nowT = time(nullptr);
   if ((isnan(kpIndex) || (nowT - lastKpFetch) > KP_INTERVAL_SEC) &&
-      WiFi.status() == WL_CONNECTED) {
-    if (fetchKpIndex()) dataDirty = true;
+      WiFi.status() == WL_CONNECTED)
+  {
+    if (fetchKpIndex())
+      dataDirty = true;
   }
 }
 
 // =========================================================
 // DRAW HELPERS
 // =========================================================
-void drawCard(int x, int y, int w, int h, bool accent = false) {
+void drawCard(int x, int y, int w, int h, bool accent = false)
+{
   tft.fillRoundRect(x, y, w, h, 10, COL_PANEL);
   tft.drawRoundRect(x, y, w, h, 10, accent ? COL_ACCENT : COL_STROKE);
 }
 
-void drawTopBar(const String& title) {
+void drawTopBar(const String &title)
+{
   tft.fillRect(0, 0, SCREEN_W, TOPBAR_H, COL_PANEL_ALT);
   tft.drawFastHLine(0, TOPBAR_H - 1, SCREEN_W, COL_STROKE);
 
@@ -1202,15 +1409,17 @@ void drawTopBar(const String& title) {
   tft.drawFastVLine(cx, cy - 7, 6, fg);
 }
 
-void drawNavBar() {
+void drawNavBar()
+{
   const int y = SCREEN_H - NAV_H;
   tft.fillRect(0, y, SCREEN_W, NAV_H, COL_PANEL_ALT);
   tft.drawFastHLine(0, y, SCREEN_W, COL_STROKE);
 
   const int btnW = SCREEN_W / 4;
-  const char* names[4] = {"Home", "Weather", "Notes", "Status"};
+  const char *names[4] = {"Home", "Weather", "Notes", "Status"};
 
-  for (int i = 0; i < 4; i++) {
+  for (int i = 0; i < 4; i++)
+  {
     int bx = i * btnW;
     bool active = ((int)currentPage == i);
 
@@ -1228,20 +1437,27 @@ void drawNavBar() {
   tft.setTextDatum(TL_DATUM);
 }
 
-void makeSpriteCard(TFT_eSprite& spr, int w, int h, bool accent = false) {
-  spr.setColorDepth(16);
-  spr.createSprite(w, h);
+void makeSpriteCard(TFT_eSprite &spr, int w, int h, bool accent = false)
+{
+  if (!spr.created() || spr.width() != w || spr.height() != h)
+  {
+    if (spr.created())
+      spr.deleteSprite();
+    spr.setColorDepth(16);
+    spr.createSprite(w, h);
+  }
   spr.fillSprite(COL_BG);
   spr.fillRoundRect(0, 0, w, h, 10, COL_PANEL);
   spr.drawRoundRect(0, 0, w, h, 10, accent ? COL_ACCENT : COL_STROKE);
 }
 
-void pushSpriteAndDelete(TFT_eSprite& spr, int x, int y) {
+void pushSpriteCard(TFT_eSprite &spr, int x, int y)
+{
   spr.pushSprite(x, y, COL_BG);
-  spr.deleteSprite();
 }
 
-void drawCleanSunIcon(TFT_eSprite& spr, int cx, int cy, uint16_t c) {
+void drawCleanSunIcon(TFT_eSprite &spr, int cx, int cy, uint16_t c)
+{
   spr.fillCircle(cx, cy, 4, c);
   spr.drawLine(cx, cy - 9, cx, cy - 7, c);
   spr.drawLine(cx, cy + 7, cx, cy + 9, c);
@@ -1253,12 +1469,14 @@ void drawCleanSunIcon(TFT_eSprite& spr, int cx, int cy, uint16_t c) {
   spr.drawLine(cx + 5, cy + 5, cx + 6, cy + 6, c);
 }
 
-void drawMoonIcon(TFT_eSprite& spr, int cx, int cy, uint16_t c) {
+void drawMoonIcon(TFT_eSprite &spr, int cx, int cy, uint16_t c)
+{
   spr.fillCircle(cx, cy, 6, c);
   spr.fillCircle(cx + 4, cy - 2, 6, COL_PANEL);
 }
 
-int drawWrappedTextLimited(int x, int y, int maxW, const String& text, int font, uint16_t fg, uint16_t bg, int maxLines) {
+int drawWrappedTextLimited(int x, int y, int maxW, const String &text, int font, uint16_t fg, uint16_t bg, int maxLines)
+{
   tft.setTextDatum(TL_DATUM);
   tft.setTextColor(fg, bg);
 
@@ -1267,43 +1485,56 @@ int drawWrappedTextLimited(int x, int y, int maxW, const String& text, int font,
   String word = "";
   int linesDrawn = 0;
 
-  auto flushLine = [&]() {
-    if (linesDrawn >= maxLines) return;
-    if (line.length() > 0) tft.drawString(line, x, y, font);
+  auto flushLine = [&]()
+  {
+    if (linesDrawn >= maxLines)
+      return;
+    if (line.length() > 0)
+      tft.drawString(line, x, y, font);
     y += lineH;
     line = "";
     linesDrawn++;
   };
 
-  auto placeWordOnEmptyLine = [&]() {
-    if (word.length() == 0 || linesDrawn >= maxLines) return;
+  auto placeWordOnEmptyLine = [&]()
+  {
+    if (word.length() == 0 || linesDrawn >= maxLines)
+      return;
 
-    while (tft.textWidth(word, font) > maxW && word.length() > 1) {
+    while (tft.textWidth(word, font) > maxW && word.length() > 1)
+    {
       int cut = word.length();
-      while (cut > 1 && tft.textWidth(word.substring(0, cut), font) > maxW) cut--;
-      if (linesDrawn >= maxLines) return;
+      while (cut > 1 && tft.textWidth(word.substring(0, cut), font) > maxW)
+        cut--;
+      if (linesDrawn >= maxLines)
+        return;
       tft.drawString(word.substring(0, cut), x, y, font);
       y += lineH;
       linesDrawn++;
       word = word.substring(cut);
     }
 
-    if (linesDrawn < maxLines) {
+    if (linesDrawn < maxLines)
+    {
       line = word;
       word = "";
     }
   };
 
-  auto flushWord = [&]() {
-    if (word.length() == 0 || linesDrawn >= maxLines) return;
+  auto flushWord = [&]()
+  {
+    if (word.length() == 0 || linesDrawn >= maxLines)
+      return;
 
-    if (line.length() == 0) {
+    if (line.length() == 0)
+    {
       placeWordOnEmptyLine();
       return;
     }
 
     String candidate = line + " " + word;
-    if (tft.textWidth(candidate, font) <= maxW) {
+    if (tft.textWidth(candidate, font) <= maxW)
+    {
       line = candidate;
       word = "";
       return;
@@ -1313,17 +1544,21 @@ int drawWrappedTextLimited(int x, int y, int maxW, const String& text, int font,
     placeWordOnEmptyLine();
   };
 
-  for (int i = 0; i < (int)text.length(); i++) {
-    if (linesDrawn >= maxLines) break;
+  for (int i = 0; i < (int)text.length(); i++)
+  {
+    if (linesDrawn >= maxLines)
+      break;
     char c = text[i];
 
-    if (c == '\n') {
+    if (c == '\n')
+    {
       flushWord();
       flushLine();
       continue;
     }
 
-    if (c == ' ') {
+    if (c == ' ')
+    {
       flushWord();
       continue;
     }
@@ -1331,9 +1566,11 @@ int drawWrappedTextLimited(int x, int y, int maxW, const String& text, int font,
     word += c;
   }
 
-  if (linesDrawn < maxLines) {
+  if (linesDrawn < maxLines)
+  {
     flushWord();
-    if (line.length() > 0) flushLine();
+    if (line.length() > 0)
+      flushLine();
   }
 
   return y;
@@ -1342,7 +1579,8 @@ int drawWrappedTextLimited(int x, int y, int maxW, const String& text, int font,
 // =========================================================
 // HOME SPRITES
 // =========================================================
-void drawClockCardSprite(bool force = false) {
+void drawClockCardSprite(bool force = false)
+{
   const int x = 8, y = PAGE_ROW1_Y, w = 224, h = HOME_WIDGET_H;
 
   time_t now = time(nullptr);
@@ -1358,7 +1596,8 @@ void drawClockCardSprite(bool force = false) {
   String combined = timeBuf + "|" + dateBuf + "|" + sr + "|" + ss + "|" +
                     String(COL_ACCENT) + "|" + String(COL_TEXT);
 
-  if (!force && combined == cacheClock) return;
+  if (!force && combined == cacheClock)
+    return;
   cacheClock = combined;
 
   makeSpriteCard(sprClock, w, h, true);
@@ -1366,16 +1605,20 @@ void drawClockCardSprite(bool force = false) {
   sprClock.setTextDatum(TL_DATUM);
 
   sprClock.setTextColor(COL_TEXT, COL_PANEL);
-  if (useUsRegionFormat()) {
+  if (useUsRegionFormat())
+  {
     int splitAt = timeBuf.lastIndexOf(' ');
     String clockMain = splitAt > 0 ? timeBuf.substring(0, splitAt) : timeBuf;
     String clockSuffix = splitAt > 0 ? timeBuf.substring(splitAt + 1) : "";
     sprClock.drawString(clockMain, 10, 11, 4);
-    if (clockSuffix.length() > 0) {
+    if (clockSuffix.length() > 0)
+    {
       int suffixX = 10 + sprClock.textWidth(clockMain, 4) + 4;
       sprClock.drawString(clockSuffix, suffixX, 18, 2);
     }
-  } else {
+  }
+  else
+  {
     sprClock.drawString(timeBuf, 10, 11, 4);
   }
 
@@ -1389,14 +1632,18 @@ void drawClockCardSprite(bool force = false) {
   sprClock.drawString(sr, 165, 15, 2);
   sprClock.drawString(ss, 165, 43, 2);
 
-  pushSpriteAndDelete(sprClock, x, y);
+  pushSpriteCard(sprClock, x, y);
 }
 
-void drawMetricSprite(int x, int y, int w, int h, const char* label, const String& value, String& cache, bool force = false, const String& detail = "") {
+static void drawMetricSpriteLayout(int x, int y, int w, int h, const char *label,
+                                   const String &value, String &cache, bool force,
+                                   const String &detail, int valueY, int detailY)
+{
   String combined = String(label) + "|" + value + "|" + detail + "|" + String(COL_PANEL) + "|" +
                     String(COL_STROKE) + "|" + String(COL_TEXT);
 
-  if (!force && combined == cache) return;
+  if (!force && combined == cache)
+    return;
   cache = combined;
 
   makeSpriteCard(sprSmall, w, h, true);
@@ -1406,47 +1653,36 @@ void drawMetricSprite(int x, int y, int w, int h, const char* label, const Strin
   sprSmall.drawString(label, 10, 8, 2);
 
   sprSmall.setTextColor(COL_TEXT, COL_PANEL);
-  sprSmall.drawString(value, 10, 31, 4);
+  sprSmall.drawString(value, 10, valueY, 4);
 
-  if (detail.length() > 0) {
+  if (detail.length() > 0)
+  {
     sprSmall.setTextColor(COL_ACCENT, COL_PANEL);
-    sprSmall.drawString(detail, 10, 55, 1);
+    sprSmall.drawString(detail, 10, detailY, 1);
   }
 
-  pushSpriteAndDelete(sprSmall, x, y);
+  pushSpriteCard(sprSmall, x, y);
 }
 
-void drawWeatherStyleMetricSprite(int x, int y, int w, int h, const char* label, const String& value, String& cache, bool force = false, const String& detail = "") {
-  String combined = String(label) + "|" + value + "|" + detail + "|" + String(COL_PANEL) + "|" +
-                    String(COL_STROKE) + "|" + String(COL_TEXT);
-
-  if (!force && combined == cache) return;
-  cache = combined;
-
-  makeSpriteCard(sprSmall, w, h, true);
-
-  sprSmall.setTextDatum(TL_DATUM);
-  sprSmall.setTextColor(COL_DIM, COL_PANEL);
-  sprSmall.drawString(label, 10, 8, 2);
-
-  sprSmall.setTextColor(COL_TEXT, COL_PANEL);
-  sprSmall.drawString(value, 10, 28, 4);
-
-  if (detail.length() > 0) {
-    sprSmall.setTextColor(COL_ACCENT, COL_PANEL);
-    sprSmall.drawString(detail, 10, 52, 1);
-  }
-
-  pushSpriteAndDelete(sprSmall, x, y);
+void drawMetricSprite(int x, int y, int w, int h, const char *label, const String &value, String &cache, bool force = false, const String &detail = "")
+{
+  drawMetricSpriteLayout(x, y, w, h, label, value, cache, force, detail, 31, 55);
 }
 
-void drawSunEventWidget(int x, int y, int w, int h, String& cache, bool force = false) {
+void drawWeatherStyleMetricSprite(int x, int y, int w, int h, const char *label, const String &value, String &cache, bool force = false, const String &detail = "")
+{
+  drawMetricSpriteLayout(x, y, w, h, label, value, cache, force, detail, 28, 52);
+}
+
+void drawSunEventWidget(int x, int y, int w, int h, String &cache, bool force = false)
+{
   String label = nextSunLabel();
   String value = nextSunTimeText();
   String combined = label + "|" + value + "|" + String(COL_PANEL) + "|" +
                     String(COL_STROKE) + "|" + String(COL_TEXT) + "|" + String(COL_ACCENT);
 
-  if (!force && combined == cache) return;
+  if (!force && combined == cache)
+    return;
   cache = combined;
 
   makeSpriteCard(sprSmall, w, h, true);
@@ -1456,26 +1692,32 @@ void drawSunEventWidget(int x, int y, int w, int h, String& cache, bool force = 
   sprSmall.drawString(label, 10, 8, 2);
 
   sprSmall.setTextColor(COL_TEXT, COL_PANEL);
-  if (useUsRegionFormat()) {
+  if (useUsRegionFormat())
+  {
     int splitAt = value.lastIndexOf(' ');
     String mainValue = splitAt > 0 ? value.substring(0, splitAt) : value;
     String suffix = splitAt > 0 ? value.substring(splitAt + 1) : "";
     sprSmall.drawString(mainValue, 10, 30, 4);
-    if (suffix.length() > 0) {
+    if (suffix.length() > 0)
+    {
       int suffixX = 10 + sprSmall.textWidth(mainValue, 4) + 3;
       sprSmall.drawString(suffix, suffixX, 35, 2);
     }
-  } else {
+  }
+  else
+  {
     sprSmall.drawString(value, 10, 30, 4);
   }
 
-  pushSpriteAndDelete(sprSmall, x, y);
+  pushSpriteCard(sprSmall, x, y);
 }
 
-void drawPlaceholderSprite(int x, int y, int w, int h, const char* label, String& cache, bool force = false) {
+void drawPlaceholderSprite(int x, int y, int w, int h, const char *label, String &cache, bool force = false)
+{
   String combined = String(label) + "|" + String(COL_PANEL) + "|" + String(COL_STROKE) + "|" + String(COL_TEXT);
 
-  if (!force && combined == cache) return;
+  if (!force && combined == cache)
+    return;
   cache = combined;
 
   makeSpriteCard(sprSmall, w, h, true);
@@ -1487,16 +1729,18 @@ void drawPlaceholderSprite(int x, int y, int w, int h, const char* label, String
   sprSmall.setTextColor(COL_STROKE, COL_PANEL);
   sprSmall.drawString("Empty", 10, 31, 2);
 
-  pushSpriteAndDelete(sprSmall, x, y);
+  pushSpriteCard(sprSmall, x, y);
 }
 
-void drawFocusTimerWidget(int x, int y, int w, int h, String& cache, bool force = false) {
+void drawFocusTimerWidget(int x, int y, int w, int h, String &cache, bool force = false)
+{
   String value = formatTimerClock(focusRemainingSec);
   String hint = focusHintText();
   String combined = value + "|" + hint + "|" + String(focusMenuOpen ? 1 : 0) +
                     "|" + String(COL_PANEL) + "|" + String(COL_ACCENT) + "|" + String(COL_TEXT);
 
-  if (!force && combined == cache) return;
+  if (!force && combined == cache)
+    return;
   cache = combined;
 
   makeSpriteCard(sprSmall, w, h, true);
@@ -1505,57 +1749,64 @@ void drawFocusTimerWidget(int x, int y, int w, int h, String& cache, bool force 
   sprSmall.setTextColor(COL_DIM, COL_PANEL);
   sprSmall.drawString("Timer", 10, 8, 2);
 
-  if (focusMenuOpen) {
+  if (focusMenuOpen)
+  {
     sprSmall.setTextColor(COL_TEXT, COL_PANEL);
     sprSmall.drawString("Select", 10, 22, 4);
     sprSmall.setTextColor(COL_DIM, COL_PANEL);
     sprSmall.drawString("duration", 10, 44, 2);
-  } else {
+  }
+  else
+  {
     sprSmall.setTextColor(focusTimerFinished ? COL_GREEN : COL_TEXT, COL_PANEL);
     sprSmall.drawString(value, 10, 24, 4);
     sprSmall.setTextColor(COL_DIM, COL_PANEL);
     sprSmall.drawString(hint, 10, 49, 1);
   }
 
-  pushSpriteAndDelete(sprSmall, x, y);
+  pushSpriteCard(sprSmall, x, y);
 }
 
-void drawHomeSlotWidget(int slot, bool force = false) {
+void drawHomeSlotWidget(int slot, bool force = false)
+{
   int x, y, w, h;
   getHomeSlotRect(slot, x, y, w, h);
 
-  switch (homeWidgetSlots[slot]) {
-    case HOME_WIDGET_WEEK:
-      drawMetricSprite(x, y, w, h, "Week", weekNumberText(), cacheHomeSlots[slot], force);
-      break;
-    case HOME_WIDGET_TIMER:
-      drawFocusTimerWidget(x, y, w, h, cacheHomeSlots[slot], force);
-      break;
-    case HOME_WIDGET_RAIN:
-      drawWeatherStyleMetricSprite(x, y, w, h, "Rain", rainText(), cacheHomeSlots[slot], force);
-      break;
-    case HOME_WIDGET_OUTDOOR:
-      drawWeatherStyleMetricSprite(x, y, w, h, "Outdoor", tempText(), cacheHomeSlots[slot], force, tempRangeText());
-      break;
-    case HOME_WIDGET_KP:
-      drawWeatherStyleMetricSprite(x, y, w, h, "KP index", kpText(), cacheHomeSlots[slot], force, kpLevelText());
-      break;
-    case HOME_WIDGET_UV:
-      drawWeatherStyleMetricSprite(x, y, w, h, "UV index", uvText(), cacheHomeSlots[slot], force, uvLevelText());
-      break;
-    case HOME_WIDGET_WIND:
-      drawWeatherStyleMetricSprite(x, y, w, h, "Wind", windText(), cacheHomeSlots[slot], force, windDirectionText());
-      break;
-    case HOME_WIDGET_SUN:
-      drawSunEventWidget(x, y, w, h, cacheHomeSlots[slot], force);
-      break;
+  switch (homeWidgetSlots[slot])
+  {
+  case HOME_WIDGET_WEEK:
+    drawMetricSprite(x, y, w, h, "Week", weekNumberText(), cacheHomeSlots[slot], force);
+    break;
+  case HOME_WIDGET_TIMER:
+    drawFocusTimerWidget(x, y, w, h, cacheHomeSlots[slot], force);
+    break;
+  case HOME_WIDGET_RAIN:
+    drawWeatherStyleMetricSprite(x, y, w, h, "Rain", rainText(), cacheHomeSlots[slot], force);
+    break;
+  case HOME_WIDGET_OUTDOOR:
+    drawWeatherStyleMetricSprite(x, y, w, h, "Outdoor", tempText(), cacheHomeSlots[slot], force, tempRangeText());
+    break;
+  case HOME_WIDGET_KP:
+    drawWeatherStyleMetricSprite(x, y, w, h, "KP index", kpText(), cacheHomeSlots[slot], force, kpLevelText());
+    break;
+  case HOME_WIDGET_UV:
+    drawWeatherStyleMetricSprite(x, y, w, h, "UV index", uvText(), cacheHomeSlots[slot], force, uvLevelText());
+    break;
+  case HOME_WIDGET_WIND:
+    drawWeatherStyleMetricSprite(x, y, w, h, "Wind", windText(), cacheHomeSlots[slot], force, windDirectionText());
+    break;
+  case HOME_WIDGET_SUN:
+    drawSunEventWidget(x, y, w, h, cacheHomeSlots[slot], force);
+    break;
   }
 }
 
-void drawFocusMenuOverlay(bool force = false) {
+void drawFocusMenuOverlay(bool force = false)
+{
   String combined = String(focusTimerRunning ? 1 : 0) + "|" + String(focusTimerFinished ? 1 : 0) +
                     "|" + String(COL_PANEL_ALT) + "|" + String(COL_PANEL) + "|" + String(COL_ACCENT);
-  if (!force && combined == cacheTimerMenu) return;
+  if (!force && combined == cacheTimerMenu)
+    return;
   cacheTimerMenu = combined;
 
   tft.fillRect(0, 0, SCREEN_W, SCREEN_H, COL_BG);
@@ -1578,11 +1829,13 @@ void drawFocusMenuOverlay(bool force = false) {
   String labels[6];
   const int xs[] = {col1X, col2X, col1X, col2X, col1X, col2X};
   const int ys[] = {row1Y, row1Y, row2Y, row2Y, row3Y, row3Y};
-  for (int i = 0; i < 6; i++) {
+  for (int i = 0; i < 6; i++)
+  {
     labels[i] = String(timerPresetMin[i]) + " min";
   }
 
-  for (int i = 0; i < 6; i++) {
+  for (int i = 0; i < 6; i++)
+  {
     tft.fillRoundRect(xs[i], ys[i], btnW, btnH, 8, COL_PANEL);
     tft.drawRoundRect(xs[i], ys[i], btnW, btnH, 8, COL_STROKE);
     tft.setTextColor(COL_TEXT, COL_PANEL);
@@ -1592,30 +1845,43 @@ void drawFocusMenuOverlay(bool force = false) {
   const int actionY = TIMER_MENU_Y + 160;
   const int actionW = 152;
   const int actionX = TIMER_MENU_X + 24;
-  const char* actionLabel = focusTimerRunning ? "Stop" : (focusTimerFinished ? "Reset" : nullptr);
+  const char *actionLabel = focusTimerRunning ? "Stop" : (focusTimerFinished ? "Reset" : nullptr);
   uint16_t actionColor = focusTimerRunning ? COL_RED : COL_ACCENT;
 
-  if (actionLabel) {
+  if (actionLabel)
+  {
     tft.fillRoundRect(actionX, actionY - 4, actionW, 26, 8, COL_PANEL);
     tft.drawRoundRect(actionX, actionY - 4, actionW, 26, 8, actionColor);
     tft.setTextColor(actionColor, COL_PANEL);
     tft.drawCentreString(actionLabel, actionX + actionW / 2, actionY + 4, 2);
-  } else {
+  }
+  else
+  {
     tft.setTextColor(COL_DIM, COL_PANEL_ALT);
     tft.drawCentreString("Tap outside to close", TIMER_MENU_X + TIMER_MENU_W / 2, TIMER_MENU_Y + TIMER_MENU_H - 13, 1);
   }
 }
 
-void drawTimerDoneOverlay(bool force = false) {
-  if (!timerDoneDialogOpen) return;
+void drawTimerDoneOverlay(bool force = false)
+{
+  if (!timerDoneDialogOpen)
+    return;
 
   String elapsed = formatElapsedText(focusDurationSec);
   String countdown = timerDoneCountdownText();
   bool flashOn = flashModeEnabled && ((millis() / 300UL) % 2UL == 0);
-  setBacklight(flashModeEnabled ? (flashOn ? FLASH_BL_HIGH : FLASH_BL_LOW) : BL_FULL);
+  static bool lastFlashOn = false;
+  static bool lastFlashEnabled = false;
+  if (force || flashOn != lastFlashOn || flashModeEnabled != lastFlashEnabled)
+  {
+    setBacklight(flashModeEnabled ? (flashOn ? FLASH_BL_HIGH : FLASH_BL_LOW) : BL_FULL);
+    lastFlashOn = flashOn;
+    lastFlashEnabled = flashModeEnabled;
+  }
   String combined = elapsed + "|" + String(COL_PANEL_ALT) + "|" + String(COL_ACCENT) + "|" + String(COL_TEXT);
   String flashKey = String(flashOn ? 1 : 0);
-  if (force || combined != cacheTimerDone || flashKey != cacheTimerDoneFlash) {
+  if (force || combined != cacheTimerDone || flashKey != cacheTimerDoneFlash)
+  {
     cacheTimerDone = combined;
     cacheTimerDoneFlash = flashKey;
     cacheTimerDoneCountdown = "";
@@ -1634,7 +1900,8 @@ void drawTimerDoneOverlay(bool force = false) {
     tft.drawCentreString("Tap anywhere to acknowledge", TIMER_DONE_X + TIMER_DONE_W / 2, TIMER_DONE_Y + 68, 1);
   }
 
-  if (force || countdown != cacheTimerDoneCountdown) {
+  if (force || countdown != cacheTimerDoneCountdown)
+  {
     cacheTimerDoneCountdown = countdown;
     tft.fillRect(TIMER_DONE_X + 28, TIMER_DONE_Y + 82, TIMER_DONE_W - 56, 12, COL_PANEL_ALT);
     tft.setTextColor(COL_DIM, COL_PANEL_ALT);
@@ -1645,16 +1912,16 @@ void drawTimerDoneOverlay(bool force = false) {
 // =========================================================
 // PAGES
 // =========================================================
-void drawHomePageFull() {
+void drawHomePageFull()
+{
   tft.fillScreen(COL_BG);
   drawTopBar(homeTitleText());
   drawNavBar();
 
   cacheClock = "";
-  cacheHomeEmpty1 = "";
-  cacheHomeEmpty2 = "";
   cacheFocusTimer = "";
-  for (int i = 0; i < HOME_SLOT_COUNT; i++) {
+  for (int i = 0; i < HOME_SLOT_COUNT; i++)
+  {
     cacheHomeSlots[i] = "";
   }
 
@@ -1662,41 +1929,49 @@ void drawHomePageFull() {
   lastDrawnPage = PAGE_HOME;
 
   drawClockCardSprite(true);
-  for (int i = 0; i < HOME_SLOT_COUNT; i++) {
+  for (int i = 0; i < HOME_SLOT_COUNT; i++)
+  {
     drawHomeSlotWidget(i, true);
   }
-  if (focusMenuOpen) drawFocusMenuOverlay(true);
-  if (timerDoneDialogOpen) drawTimerDoneOverlay(true);
+  if (focusMenuOpen)
+    drawFocusMenuOverlay(true);
+  if (timerDoneDialogOpen)
+    drawTimerDoneOverlay(true);
 }
 
-void updateHomeDynamic() {
-  if (timerDoneDialogOpen) {
+void updateHomeDynamic()
+{
+  if (timerDoneDialogOpen)
+  {
     drawTimerDoneOverlay(false);
     return;
   }
 
-  if (focusMenuOpen) {
+  if (focusMenuOpen)
+  {
     drawFocusMenuOverlay(false);
     return;
   }
 
   drawClockCardSprite(false);
-  for (int i = 0; i < HOME_SLOT_COUNT; i++) {
+  for (int i = 0; i < HOME_SLOT_COUNT; i++)
+  {
     drawHomeSlotWidget(i, false);
   }
 }
 
-void drawWeatherPageFull() {
+void drawWeatherPageFull()
+{
   tft.fillScreen(COL_BG);
   drawTopBar("Weather");
   drawNavBar();
 
-  drawCard(8, PAGE_ROW1_Y, 108, PAGE_WIDGET_H, true);
-  drawCard(124, PAGE_ROW1_Y, 108, PAGE_WIDGET_H, true);
-  drawCard(8, PAGE_ROW2_Y, 108, PAGE_WIDGET_H, true);
-  drawCard(124, PAGE_ROW2_Y, 108, PAGE_WIDGET_H, true);
-  drawCard(8, PAGE_ROW3_Y, 108, PAGE_WIDGET_H, true);
-  drawCard(124, PAGE_ROW3_Y, 108, PAGE_WIDGET_H, true);
+  drawCard(PAGE_PAD_X,   PAGE_ROW1_Y, PAGE_WIDGET_W, PAGE_WIDGET_H, true);
+  drawCard(PAGE_COL_R_X, PAGE_ROW1_Y, PAGE_WIDGET_W, PAGE_WIDGET_H, true);
+  drawCard(PAGE_PAD_X,   PAGE_ROW2_Y, PAGE_WIDGET_W, PAGE_WIDGET_H, true);
+  drawCard(PAGE_COL_R_X, PAGE_ROW2_Y, PAGE_WIDGET_W, PAGE_WIDGET_H, true);
+  drawCard(PAGE_PAD_X,   PAGE_ROW3_Y, PAGE_WIDGET_W, PAGE_WIDGET_H, true);
+  drawCard(PAGE_COL_R_X, PAGE_ROW3_Y, PAGE_WIDGET_W, PAGE_WIDGET_H, true);
 
   pageDirty = false;
   lastDrawnPage = PAGE_WEATHER;
@@ -1713,11 +1988,13 @@ void drawWeatherPageFull() {
   lastNextSunTime = "";
 }
 
-void updateWeatherDynamic() {
+void updateWeatherDynamic()
+{
   String t = tempText();
   String tr = tempRangeText();
   String tempCombined = t + "|" + tr;
-  if (tempCombined != lastTempText) {
+  if (tempCombined != lastTempText)
+  {
     tft.fillRect(18, PAGE_ROW1_Y + 30, 88, 30, COL_PANEL);
     tft.setTextColor(COL_DIM, COL_PANEL);
     tft.drawString("Outdoor", 18, PAGE_ROW1_Y + 8, 2);
@@ -1729,7 +2006,8 @@ void updateWeatherDynamic() {
   }
 
   String r = rainText();
-  if (r != lastRainText) {
+  if (r != lastRainText)
+  {
     tft.fillRect(134, PAGE_ROW1_Y + 30, 88, 24, COL_PANEL);
     tft.setTextColor(COL_DIM, COL_PANEL);
     tft.drawString("Rain", 134, PAGE_ROW1_Y + 8, 2);
@@ -1740,7 +2018,8 @@ void updateWeatherDynamic() {
 
   String u = uvText();
   String ul = uvLevelText();
-  if (u != lastUvText || ul != lastUvLevelText || dataDirty) {
+  if (u != lastUvText || ul != lastUvLevelText || dataDirty)
+  {
     tft.fillRect(18, PAGE_ROW2_Y + 30, 88, 30, COL_PANEL);
     tft.setTextColor(COL_DIM, COL_PANEL);
     tft.drawString("UV index", 18, PAGE_ROW2_Y + 8, 2);
@@ -1754,7 +2033,8 @@ void updateWeatherDynamic() {
 
   String w = windText();
   String wd = windDirectionText();
-  if (w != lastWindText || wd != lastWindDirText) {
+  if (w != lastWindText || wd != lastWindDirText)
+  {
     tft.fillRect(134, PAGE_ROW2_Y + 30, 88, 30, COL_PANEL);
     tft.setTextColor(COL_DIM, COL_PANEL);
     tft.drawString("Wind", 134, PAGE_ROW2_Y + 8, 2);
@@ -1768,21 +2048,26 @@ void updateWeatherDynamic() {
 
   String nl = nextSunLabel();
   String nt = nextSunTimeText();
-  if (nl != lastNextSunLabel || nt != lastNextSunTime) {
+  if (nl != lastNextSunLabel || nt != lastNextSunTime)
+  {
     tft.fillRect(18, PAGE_ROW3_Y + 24, 88, 30, COL_PANEL);
     tft.setTextColor(COL_DIM, COL_PANEL);
     tft.drawString(nl, 18, PAGE_ROW3_Y + 8, 2);
     tft.setTextColor(COL_TEXT, COL_PANEL);
-    if (useUsRegionFormat()) {
+    if (useUsRegionFormat())
+    {
       int splitAt = nt.lastIndexOf(' ');
       String sunMain = splitAt > 0 ? nt.substring(0, splitAt) : nt;
       String sunSuffix = splitAt > 0 ? nt.substring(splitAt + 1) : "";
       tft.drawString(sunMain, 18, PAGE_ROW3_Y + 26, 4);
-      if (sunSuffix.length() > 0) {
+      if (sunSuffix.length() > 0)
+      {
         int suffixX = 18 + tft.textWidth(sunMain, 4) + 3;
         tft.drawString(sunSuffix, suffixX, PAGE_ROW3_Y + 31, 2);
       }
-    } else {
+    }
+    else
+    {
       tft.drawString(nt, 18, PAGE_ROW3_Y + 26, 4);
     }
     lastNextSunLabel = nl;
@@ -1791,7 +2076,8 @@ void updateWeatherDynamic() {
 
   String k = kpText();
   String kl = kpLevelText();
-  if (k != lastKpText || kl != lastKpLevelText || dataDirty) {
+  if (k != lastKpText || kl != lastKpLevelText || dataDirty)
+  {
     tft.fillRect(134, PAGE_ROW3_Y + 30, 88, 30, COL_PANEL);
     tft.setTextColor(COL_DIM, COL_PANEL);
     tft.drawString("KP index", 134, PAGE_ROW3_Y + 8, 2);
@@ -1804,20 +2090,23 @@ void updateWeatherDynamic() {
   }
 }
 
-void drawNotesPageFull() {
+void drawNotesPageFull()
+{
   tft.fillScreen(COL_BG);
   drawTopBar("Notes");
   drawNavBar();
 
-  drawCard(8, 42, 224, 226, true);
+  drawCard(PAGE_PAD_X, 42, PAGE_FULL_W, 226, true);
 
   pageDirty = false;
   lastDrawnPage = PAGE_NOTES;
   lastNotesText = "";
 }
 
-void updateNotesDynamic() {
-  if (notesText != lastNotesText || notesDirty) {
+void updateNotesDynamic()
+{
+  if (notesText != lastNotesText || notesDirty)
+  {
     tft.fillRect(18, 54, 204, 196, COL_PANEL);
     drawWrappedTextLimited(18, 54, 198, notesText, 2, COL_TEXT, COL_PANEL, 12);
     lastNotesText = notesText;
@@ -1825,16 +2114,17 @@ void updateNotesDynamic() {
   }
 }
 
-void drawStatusPageFull() {
+void drawStatusPageFull()
+{
   tft.fillScreen(COL_BG);
   drawTopBar("Status");
   drawNavBar();
 
-  drawCard(8, PAGE_ROW1_Y, 108, PAGE_WIDGET_H, true);
-  drawCard(124, PAGE_ROW1_Y, 108, PAGE_WIDGET_H, true);
-  drawCard(8, PAGE_ROW2_Y, 224, PAGE_WIDGET_H, true);
-  drawCard(8, PAGE_ROW3_Y, 108, PAGE_WIDGET_H, true);
-  drawCard(124, PAGE_ROW3_Y, 108, PAGE_WIDGET_H, true);
+  drawCard(PAGE_PAD_X,   PAGE_ROW1_Y, PAGE_WIDGET_W, PAGE_WIDGET_H, true);
+  drawCard(PAGE_COL_R_X, PAGE_ROW1_Y, PAGE_WIDGET_W, PAGE_WIDGET_H, true);
+  drawCard(PAGE_PAD_X,   PAGE_ROW2_Y, PAGE_FULL_W,   PAGE_WIDGET_H, true);
+  drawCard(PAGE_PAD_X,   PAGE_ROW3_Y, PAGE_WIDGET_W, PAGE_WIDGET_H, true);
+  drawCard(PAGE_COL_R_X, PAGE_ROW3_Y, PAGE_WIDGET_W, PAGE_WIDGET_H, true);
 
   pageDirty = false;
   lastDrawnPage = PAGE_STATUS;
@@ -1846,9 +2136,11 @@ void drawStatusPageFull() {
   lastNetworkToggleText = "";
 }
 
-void updateStatusDynamic() {
+void updateStatusDynamic()
+{
   String w = wifiStatusText();
-  if (w != lastWifiText) {
+  if (w != lastWifiText)
+  {
     tft.fillRect(18, PAGE_ROW1_Y + 24, 88, 30, COL_PANEL);
     tft.setTextColor(COL_DIM, COL_PANEL);
     tft.drawString("WiFi", 18, PAGE_ROW1_Y + 8, 2);
@@ -1858,7 +2150,8 @@ void updateStatusDynamic() {
   }
 
   String s = signalText();
-  if (s != lastSignalText) {
+  if (s != lastSignalText)
+  {
     tft.fillRect(134, PAGE_ROW1_Y + 30, 88, 24, COL_PANEL);
     tft.setTextColor(COL_DIM, COL_PANEL);
     tft.drawString("Signal", 134, PAGE_ROW1_Y + 8, 2);
@@ -1868,7 +2161,8 @@ void updateStatusDynamic() {
   }
 
   String ip = ipText();
-  if (ip != lastIpText) {
+  if (ip != lastIpText)
+  {
     tft.fillRect(18, PAGE_ROW2_Y + 30, 200, 18, COL_PANEL);
     tft.setTextColor(COL_DIM, COL_PANEL);
     tft.drawString("IP address", 18, PAGE_ROW2_Y + 8, 2);
@@ -1879,7 +2173,8 @@ void updateStatusDynamic() {
 
   String up = uptimeText();
   String upCombined = up + "|" + lastSyncText();
-  if (upCombined != lastUptimeText) {
+  if (upCombined != lastUptimeText)
+  {
     tft.fillRect(18, PAGE_ROW3_Y + 26, 88, 26, COL_PANEL);
     tft.setTextColor(COL_DIM, COL_PANEL);
     tft.drawString("Uptime", 18, PAGE_ROW3_Y + 10, 2);
@@ -1891,7 +2186,8 @@ void updateStatusDynamic() {
   }
 
   String networkLabel = wifiEnabled ? "Enabled" : "Disabled";
-  if (networkLabel != lastNetworkToggleText) {
+  if (networkLabel != lastNetworkToggleText)
+  {
     uint16_t btnBg = wifiEnabled ? COL_ACCENT : COL_PANEL_ALT;
     uint16_t btnFg = wifiEnabled ? TFT_BLACK : COL_TEXT;
     uint16_t btnStroke = wifiEnabled ? COL_ACCENT : COL_STROKE;
@@ -1907,48 +2203,76 @@ void updateStatusDynamic() {
   }
 }
 
-void drawCurrentPageFull() {
-  switch (currentPage) {
-    case PAGE_HOME:    drawHomePageFull(); break;
-    case PAGE_WEATHER: drawWeatherPageFull(); break;
-    case PAGE_NOTES:   drawNotesPageFull(); break;
-    case PAGE_STATUS:  drawStatusPageFull(); break;
+void drawCurrentPageFull()
+{
+  switch (currentPage)
+  {
+  case PAGE_HOME:
+    drawHomePageFull();
+    break;
+  case PAGE_WEATHER:
+    drawWeatherPageFull();
+    break;
+  case PAGE_NOTES:
+    drawNotesPageFull();
+    break;
+  case PAGE_STATUS:
+    drawStatusPageFull();
+    break;
   }
 
-  if (focusMenuOpen && currentPage == PAGE_HOME) drawFocusMenuOverlay(true);
-  if (timerDoneDialogOpen) drawTimerDoneOverlay(true);
+  if (focusMenuOpen && currentPage == PAGE_HOME)
+    drawFocusMenuOverlay(true);
+  if (timerDoneDialogOpen)
+    drawTimerDoneOverlay(true);
 }
 
-void updateCurrentPageDynamic() {
-  if (timerDoneDialogOpen) {
+void updateCurrentPageDynamic()
+{
+  if (timerDoneDialogOpen)
+  {
     drawTimerDoneOverlay(false);
     return;
   }
 
-  if (focusMenuOpen && currentPage == PAGE_HOME) {
+  if (focusMenuOpen && currentPage == PAGE_HOME)
+  {
     drawFocusMenuOverlay(false);
     return;
   }
 
-  switch (currentPage) {
-    case PAGE_HOME:    updateHomeDynamic(); break;
-    case PAGE_WEATHER: updateWeatherDynamic(); break;
-    case PAGE_NOTES:   updateNotesDynamic(); break;
-    case PAGE_STATUS:  updateStatusDynamic(); break;
+  switch (currentPage)
+  {
+  case PAGE_HOME:
+    updateHomeDynamic();
+    break;
+  case PAGE_WEATHER:
+    updateWeatherDynamic();
+    break;
+  case PAGE_NOTES:
+    updateNotesDynamic();
+    break;
+  case PAGE_STATUS:
+    updateStatusDynamic();
+    break;
   }
 }
 
-bool handleFocusMenuTouch(int x, int y) {
-  if (!focusMenuOpen) return false;
+bool handleFocusMenuTouch(int x, int y)
+{
+  if (!focusMenuOpen)
+    return false;
 
-  if (x < TIMER_MENU_X || x >= TIMER_MENU_X + TIMER_MENU_W || y < TIMER_MENU_Y || y >= TIMER_MENU_Y + TIMER_MENU_H) {
+  if (x < TIMER_MENU_X || x >= TIMER_MENU_X + TIMER_MENU_W || y < TIMER_MENU_Y || y >= TIMER_MENU_Y + TIMER_MENU_H)
+  {
     focusMenuOpen = false;
     cacheTimerMenu = "";
     pageDirty = true;
     return true;
   }
 
-  struct ButtonHit {
+  struct ButtonHit
+  {
     int x;
     int y;
     int w;
@@ -1957,29 +2281,26 @@ bool handleFocusMenuTouch(int x, int y) {
   };
 
   const ButtonHit buttons[] = {
-    {34, 124, 74, 28, timerPresetMin[0]},
-    {132, 124, 74, 28, timerPresetMin[1]},
-    {34, 158, 74, 28, timerPresetMin[2]},
-    {132, 158, 74, 28, timerPresetMin[3]},
-    {34, 192, 74, 28, timerPresetMin[4]},
-    {132, 192, 74, 28, timerPresetMin[5]}
-  };
+      {34, 124, 74, 28, timerPresetMin[0]},
+      {132, 124, 74, 28, timerPresetMin[1]},
+      {34, 158, 74, 28, timerPresetMin[2]},
+      {132, 158, 74, 28, timerPresetMin[3]},
+      {34, 192, 74, 28, timerPresetMin[4]},
+      {132, 192, 74, 28, timerPresetMin[5]}};
 
-  for (const ButtonHit& btn : buttons) {
-    if (x >= btn.x && x < btn.x + btn.w && y >= btn.y && y < btn.y + btn.h) {
+  for (const ButtonHit &btn : buttons)
+  {
+    if (x >= btn.x && x < btn.x + btn.w && y >= btn.y && y < btn.y + btn.h)
+    {
       startFocusTimer(btn.minutes);
       pageDirty = true;
       return true;
     }
   }
 
-  if ((focusTimerRunning || focusTimerFinished) && x >= 44 && x < 196 && y >= 224 && y < 250) {
-    if (focusTimerRunning || focusTimerFinished) {
-      resetFocusTimer();
-    } else {
-      focusMenuOpen = false;
-      cacheTimerMenu = "";
-    }
+  if ((focusTimerRunning || focusTimerFinished) && x >= 44 && x < 196 && y >= 224 && y < 250)
+  {
+    resetFocusTimer();
     pageDirty = true;
     return true;
   }
@@ -1987,21 +2308,30 @@ bool handleFocusMenuTouch(int x, int y) {
   return true;
 }
 
-bool handleHomeTouch(int x, int y) {
-  if (currentPage != PAGE_HOME) return false;
+bool handleHomeTouch(int x, int y)
+{
+  if (currentPage != PAGE_HOME)
+    return false;
 
-  if (focusMenuOpen) return handleFocusMenuTouch(x, y);
+  if (focusMenuOpen)
+    return handleFocusMenuTouch(x, y);
 
-  for (int slot = 0; slot < HOME_SLOT_COUNT; slot++) {
-    if (homeWidgetSlots[slot] != HOME_WIDGET_TIMER) continue;
+  for (int slot = 0; slot < HOME_SLOT_COUNT; slot++)
+  {
+    if (homeWidgetSlots[slot] != HOME_WIDGET_TIMER)
+      continue;
 
     int slotX, slotY, slotW, slotH;
     getHomeSlotRect(slot, slotX, slotY, slotW, slotH);
 
-    if (x >= slotX && x < slotX + slotW && y >= slotY && y < slotY + slotH) {
-      if (focusTimerFinished) {
+    if (x >= slotX && x < slotX + slotW && y >= slotY && y < slotY + slotH)
+    {
+      if (focusTimerFinished)
+      {
         resetFocusTimer();
-      } else {
+      }
+      else
+      {
         focusMenuOpen = true;
         cacheFocusTimer = "";
         clearHomeSlotCaches();
@@ -2015,18 +2345,23 @@ bool handleHomeTouch(int x, int y) {
   return false;
 }
 
-bool handleTimerDoneDialogTouch(int x, int y) {
+bool handleTimerDoneDialogTouch(int x, int y)
+{
   (void)x;
   (void)y;
-  if (!timerDoneDialogOpen) return false;
+  if (!timerDoneDialogOpen)
+    return false;
   dismissTimerDoneDialog();
   return true;
 }
 
-bool handleStatusTouch(int x, int y) {
-  if (currentPage != PAGE_STATUS) return false;
+bool handleStatusTouch(int x, int y)
+{
+  if (currentPage != PAGE_STATUS)
+    return false;
 
-  if (x >= 124 && x < 232 && y >= 198 && y < 268) {
+  if (x >= 124 && x < 232 && y >= 198 && y < 268)
+  {
     setWifiEnabled(!wifiEnabled);
     return true;
   }
@@ -2037,15 +2372,19 @@ bool handleStatusTouch(int x, int y) {
 // =========================================================
 // NAVIGATION
 // =========================================================
-void handleNavTouch(int x, int y) {
-  if (y < SCREEN_H - NAV_H) return;
+void handleNavTouch(int x, int y)
+{
+  if (y < SCREEN_H - NAV_H)
+    return;
 
   int btnW = SCREEN_W / 4;
   int idx = x / btnW;
-  if (idx < 0 || idx > 3) return;
+  if (idx < 0 || idx > 3)
+    return;
 
   Page newPage = (Page)idx;
-  if (newPage != currentPage) {
+  if (newPage != currentPage)
+  {
     currentPage = newPage;
     pageDirty = true;
   }
@@ -2054,21 +2393,42 @@ void handleNavTouch(int x, int y) {
 // =========================================================
 // WEB SERVER
 // =========================================================
-void handleRoot() {
+void handleRoot()
+{
   String accent = prefs.getString("accent", "cyan");
-  String bg     = prefs.getString("bg", "slate");
-  String txt    = prefs.getString("text", "standard");
-  String units  = prefs.getString("units", "metric");
+  String bg = prefs.getString("bg", "slate");
+  String txt = prefs.getString("text", "standard");
+  String units = prefs.getString("units", "metric");
   String region = prefs.getString("region", "europe");
   String nickname = prefs.getString("nickname", "");
   bool flashMode = prefs.getBool("flashMode", false);
   String homeSlotKeys[HOME_SLOT_COUNT];
-  for (int i = 0; i < HOME_SLOT_COUNT; i++) {
-    homeSlotKeys[i] = prefs.getString((String("homeSlot") + String(i)).c_str(), homeWidgetKey(homeWidgetSlots[i]));
+  for (int i = 0; i < HOME_SLOT_COUNT; i++)
+  {
+    char key[12];
+    snprintf(key, sizeof(key), "homeSlot%d", i);
+    homeSlotKeys[i] = prefs.getString(key, homeWidgetKey(homeWidgetSlots[i]));
   }
 
   String page;
-  page.reserve(21000);
+  page.reserve(14000);
+  auto emitSwatch = [&](const char* groupName, const String& currentKey, const char* key, uint16_t color565)
+  {
+    bool active = (currentKey == key);
+    page += "<label class='swatch";
+    if (active)
+      page += " active";
+    page += "' style='background:";
+    page += cssColorFrom565(color565);
+    page += ";'><input type='radio' name='";
+    page += groupName;
+    page += "' value='";
+    page += key;
+    page += "'";
+    if (active)
+      page += " checked";
+    page += "></label>";
+  };
 
   page += "<!doctype html><html><head>";
   page += "<meta charset='utf-8'>";
@@ -2156,50 +2516,22 @@ void handleRoot() {
   page += "<div class='color-row'><div class='color-meta'><label class='label'>Accent</label><span class='color-value' id='accent-value'>";
   page += accent;
   page += "</span></div><div class='swatch-row'>";
-  page += "<label class='swatch" + String(accent=="standard"?" active":"") + "' style='background:" + accentPreviewCss("standard") + ";'><input type='radio' name='accent' value='standard'" + String(accent=="standard"?" checked":"") + "></label>";
-  page += "<label class='swatch" + String(accent=="ice"?" active":"") + "' style='background:" + accentPreviewCss("ice") + ";'><input type='radio' name='accent' value='ice'" + String(accent=="ice"?" checked":"") + "></label>";
-  page += "<label class='swatch" + String(accent=="white"?" active":"") + "' style='background:" + accentPreviewCss("white") + ";'><input type='radio' name='accent' value='white'" + String(accent=="white"?" checked":"") + "></label>";
-  page += "<label class='swatch" + String(accent=="cyan"?" active":"") + "' style='background:" + accentPreviewCss("cyan") + ";'><input type='radio' name='accent' value='cyan'" + String(accent=="cyan"?" checked":"") + "></label>";
-  page += "<label class='swatch" + String(accent=="mint"?" active":"") + "' style='background:" + accentPreviewCss("mint") + ";'><input type='radio' name='accent' value='mint'" + String(accent=="mint"?" checked":"") + "></label>";
-  page += "<label class='swatch" + String(accent=="green"?" active":"") + "' style='background:" + accentPreviewCss("green") + ";'><input type='radio' name='accent' value='green'" + String(accent=="green"?" checked":"") + "></label>";
-  page += "<label class='swatch" + String(accent=="blue"?" active":"") + "' style='background:" + accentPreviewCss("blue") + ";'><input type='radio' name='accent' value='blue'" + String(accent=="blue"?" checked":"") + "></label>";
-  page += "<label class='swatch" + String(accent=="purple"?" active":"") + "' style='background:" + accentPreviewCss("purple") + ";'><input type='radio' name='accent' value='purple'" + String(accent=="purple"?" checked":"") + "></label>";
-  page += "<label class='swatch" + String(accent=="pink"?" active":"") + "' style='background:" + accentPreviewCss("pink") + ";'><input type='radio' name='accent' value='pink'" + String(accent=="pink"?" checked":"") + "></label>";
-  page += "<label class='swatch" + String(accent=="orange"?" active":"") + "' style='background:" + accentPreviewCss("orange") + ";'><input type='radio' name='accent' value='orange'" + String(accent=="orange"?" checked":"") + "></label>";
-  page += "<label class='swatch" + String(accent=="amber"?" active":"") + "' style='background:" + accentPreviewCss("amber") + ";'><input type='radio' name='accent' value='amber'" + String(accent=="amber"?" checked":"") + "></label>";
-  page += "<label class='swatch" + String(accent=="red"?" active":"") + "' style='background:" + accentPreviewCss("red") + ";'><input type='radio' name='accent' value='red'" + String(accent=="red"?" checked":"") + "></label>";
+  for (int i = 0; i < ACCENT_PALETTE_COUNT; i++)
+    emitSwatch("accent", accent, ACCENT_PALETTE[i].key, ACCENT_PALETTE[i].color);
   page += "</div></div>";
 
   page += "<div class='color-row'><div class='color-meta'><label class='label'>Text</label><span class='color-value' id='text-value'>";
   page += txt;
   page += "</span></div><div class='swatch-row'>";
-  page += "<label class='swatch" + String(txt=="standard"?" active":"") + "' style='background:" + accentPreviewCss("standard") + ";'><input type='radio' name='text' value='standard'" + String(txt=="standard"?" checked":"") + "></label>";
-  page += "<label class='swatch" + String(txt=="ice"?" active":"") + "' style='background:" + accentPreviewCss("ice") + ";'><input type='radio' name='text' value='ice'" + String(txt=="ice"?" checked":"") + "></label>";
-  page += "<label class='swatch" + String(txt=="white"?" active":"") + "' style='background:" + accentPreviewCss("white") + ";'><input type='radio' name='text' value='white'" + String(txt=="white"?" checked":"") + "></label>";
-  page += "<label class='swatch" + String(txt=="cyan"?" active":"") + "' style='background:" + accentPreviewCss("cyan") + ";'><input type='radio' name='text' value='cyan'" + String(txt=="cyan"?" checked":"") + "></label>";
-  page += "<label class='swatch" + String(txt=="mint"?" active":"") + "' style='background:" + accentPreviewCss("mint") + ";'><input type='radio' name='text' value='mint'" + String(txt=="mint"?" checked":"") + "></label>";
-  page += "<label class='swatch" + String(txt=="green"?" active":"") + "' style='background:" + accentPreviewCss("green") + ";'><input type='radio' name='text' value='green'" + String(txt=="green"?" checked":"") + "></label>";
-  page += "<label class='swatch" + String(txt=="blue"?" active":"") + "' style='background:" + accentPreviewCss("blue") + ";'><input type='radio' name='text' value='blue'" + String(txt=="blue"?" checked":"") + "></label>";
-  page += "<label class='swatch" + String(txt=="purple"?" active":"") + "' style='background:" + accentPreviewCss("purple") + ";'><input type='radio' name='text' value='purple'" + String(txt=="purple"?" checked":"") + "></label>";
-  page += "<label class='swatch" + String(txt=="pink"?" active":"") + "' style='background:" + accentPreviewCss("pink") + ";'><input type='radio' name='text' value='pink'" + String(txt=="pink"?" checked":"") + "></label>";
-  page += "<label class='swatch" + String(txt=="orange"?" active":"") + "' style='background:" + accentPreviewCss("orange") + ";'><input type='radio' name='text' value='orange'" + String(txt=="orange"?" checked":"") + "></label>";
-  page += "<label class='swatch" + String(txt=="amber"?" active":"") + "' style='background:" + accentPreviewCss("amber") + ";'><input type='radio' name='text' value='amber'" + String(txt=="amber"?" checked":"") + "></label>";
-  page += "<label class='swatch" + String(txt=="red"?" active":"") + "' style='background:" + accentPreviewCss("red") + ";'><input type='radio' name='text' value='red'" + String(txt=="red"?" checked":"") + "></label>";
+  for (int i = 0; i < ACCENT_PALETTE_COUNT; i++)
+    emitSwatch("text", txt, ACCENT_PALETTE[i].key, ACCENT_PALETTE[i].color);
   page += "</div></div>";
 
   page += "<div class='color-row'><div class='color-meta'><label class='label'>Theme</label><span class='color-value' id='bg-value'>";
   page += bg;
   page += "</span></div><div class='swatch-row'>";
-  page += "<label class='swatch" + String(bg=="slate"?" active":"") + "' style='background:" + themePreviewCss("slate") + ";'><input type='radio' name='bg' value='slate'" + String(bg=="slate"?" checked":"") + "></label>";
-  page += "<label class='swatch" + String(bg=="deep"?" active":"") + "' style='background:" + themePreviewCss("deep") + ";'><input type='radio' name='bg' value='deep'" + String(bg=="deep"?" checked":"") + "></label>";
-  page += "<label class='swatch" + String(bg=="nordic"?" active":"") + "' style='background:" + themePreviewCss("nordic") + ";'><input type='radio' name='bg' value='nordic'" + String(bg=="nordic"?" checked":"") + "></label>";
-  page += "<label class='swatch" + String(bg=="forest"?" active":"") + "' style='background:" + themePreviewCss("forest") + ";'><input type='radio' name='bg' value='forest'" + String(bg=="forest"?" checked":"") + "></label>";
-  page += "<label class='swatch" + String(bg=="coffee"?" active":"") + "' style='background:" + themePreviewCss("coffee") + ";'><input type='radio' name='bg' value='coffee'" + String(bg=="coffee"?" checked":"") + "></label>";
-  page += "<label class='swatch" + String(bg=="soft"?" active":"") + "' style='background:" + themePreviewCss("soft") + ";'><input type='radio' name='bg' value='soft'" + String(bg=="soft"?" checked":"") + "></label>";
-  page += "<label class='swatch" + String(bg=="midnight"?" active":"") + "' style='background:" + themePreviewCss("midnight") + ";'><input type='radio' name='bg' value='midnight'" + String(bg=="midnight"?" checked":"") + "></label>";
-  page += "<label class='swatch" + String(bg=="graphite"?" active":"") + "' style='background:" + themePreviewCss("graphite") + ";'><input type='radio' name='bg' value='graphite'" + String(bg=="graphite"?" checked":"") + "></label>";
-  page += "<label class='swatch" + String(bg=="garnet"?" active":"") + "' style='background:" + themePreviewCss("garnet") + ";'><input type='radio' name='bg' value='garnet'" + String(bg=="garnet"?" checked":"") + "></label>";
-  page += "<label class='swatch" + String(bg=="ochre"?" active":"") + "' style='background:" + themePreviewCss("ochre") + ";'><input type='radio' name='bg' value='ochre'" + String(bg=="ochre"?" checked":"") + "></label>";
+  for (int i = 0; i < BG_PALETTE_COUNT; i++)
+    emitSwatch("bg", bg, BG_PALETTE[i].key, BG_PALETTE[i].bg);
   page += "</div></div>";
 
   page += "</div>";
@@ -2215,25 +2547,26 @@ void handleRoot() {
   page += "<div class='grid'>";
   page += "<div><label class='label'>Buddy nickname</label><input name='nickname' maxlength='24' value='" + htmlEscape(nickname) + "'></div>";
   page += "<div><label class='label'>Auto sleep interval</label><select name='sleepMin'>";
-  page += "<option value='0'"  + String(sleepIntervalMin==0?" selected":"")  + ">Never</option>";
-  page += "<option value='1'"  + String(sleepIntervalMin==1?" selected":"")  + ">1 minute</option>";
-  page += "<option value='5'"  + String(sleepIntervalMin==5?" selected":"")  + ">5 minutes</option>";
-  page += "<option value='10'" + String(sleepIntervalMin==10?" selected":"") + ">10 minutes</option>";
-  page += "<option value='30'" + String(sleepIntervalMin==30?" selected":"") + ">30 minutes</option>";
-  page += "<option value='60'" + String(sleepIntervalMin==60?" selected":"") + ">1 hour</option>";
+  page += "<option value='0'" + String(sleepIntervalMin == 0 ? " selected" : "") + ">Never</option>";
+  page += "<option value='1'" + String(sleepIntervalMin == 1 ? " selected" : "") + ">1 minute</option>";
+  page += "<option value='5'" + String(sleepIntervalMin == 5 ? " selected" : "") + ">5 minutes</option>";
+  page += "<option value='10'" + String(sleepIntervalMin == 10 ? " selected" : "") + ">10 minutes</option>";
+  page += "<option value='30'" + String(sleepIntervalMin == 30 ? " selected" : "") + ">30 minutes</option>";
+  page += "<option value='60'" + String(sleepIntervalMin == 60 ? " selected" : "") + ">1 hour</option>";
   page += "</select><div class='muted' style='margin-top:8px;'>Sleep dims the screen first, then turns it fully off after 60 seconds.</div></div>";
   page += "<div><label class='label'>Measurement system</label><select name='units'>";
-  page += "<option value='metric'"   + String(units=="metric"?" selected":"")   + ">Celsius / mm</option>";
-  page += "<option value='imperial'" + String(units=="imperial"?" selected":"") + ">Fahrenheit / inches</option>";
+  page += "<option value='metric'" + String(units == "metric" ? " selected" : "") + ">Celsius / mm</option>";
+  page += "<option value='imperial'" + String(units == "imperial" ? " selected" : "") + ">Fahrenheit / inches</option>";
   page += "</select></div>";
   page += "<div><label class='label'>Date format</label><select name='region'>";
-  page += "<option value='europe'" + String(region=="europe"?" selected":"") + ">European: dd.mm.yyyy</option>";
-  page += "<option value='us'" + String(region=="us"?" selected":"") + ">US: mm/dd/yyyy</option>";
+  page += "<option value='europe'" + String(region == "europe" ? " selected" : "") + ">European: dd.mm.yyyy</option>";
+  page += "<option value='us'" + String(region == "us" ? " selected" : "") + ">US: mm/dd/yyyy</option>";
   page += "</select></div>";
   page += "</div>";
   page += "</div>";
   page += "<div class='settings-block'><span class='settings-title'>Timer</span><div class='settings-desc'>Choose the six quick timers shown in the popup menu.</div><div class='timer-slot-grid'>";
-  for (int i = 0; i < 6; i++) {
+  for (int i = 0; i < 6; i++)
+  {
     page += "<div class='timer-slot'><div class='timer-slot-head'>Slot " + String(i + 1) + "</div><div class='timer-slot-input'><input type='number' min='1' max='180' name='timer" + String(i) + "' value='" + String(timerPresetMin[i]) + "'><span class='timer-unit'>min</span></div></div>";
   }
   page += "</div>";
@@ -2250,7 +2583,8 @@ void handleRoot() {
   page += "<div class='panel-body'>";
   page += "<p>Choose which widgets appear in the four Home slots below the clock card.</p>";
   page += "<div class='grid'>";
-  for (int i = 0; i < HOME_SLOT_COUNT; i++) {
+  for (int i = 0; i < HOME_SLOT_COUNT; i++)
+  {
     page += "<div><label class='label'>";
     page += homeSlotLabel(i);
     page += "</label><select name='homeSlot";
@@ -2302,18 +2636,21 @@ void handleRoot() {
   server.send(200, "text/html; charset=utf-8", page);
 }
 
-void handleSave() {
-  String newNotes  = server.hasArg("notes") ? server.arg("notes") : notesText;
+void handleSave()
+{
+  String newNotes = server.hasArg("notes") ? server.arg("notes") : notesText;
   String newAccent = server.hasArg("accent") ? server.arg("accent") : "cyan";
-  String newBg     = server.hasArg("bg") ? server.arg("bg") : "slate";
-  String newText   = server.hasArg("text") ? server.arg("text") : "standard";
-  String newUnits  = server.hasArg("units") ? server.arg("units") : "metric";
+  String newBg = server.hasArg("bg") ? server.arg("bg") : "slate";
+  String newText = server.hasArg("text") ? server.arg("text") : "standard";
+  String newUnits = server.hasArg("units") ? server.arg("units") : "metric";
   String newRegion = server.hasArg("region") ? server.arg("region") : "europe";
-  String newLoc    = server.hasArg("locname") ? server.arg("locname") : locationName;
+  String newLoc = server.hasArg("locname") ? server.arg("locname") : locationName;
   String newNickname = server.hasArg("nickname") ? server.arg("nickname") : buddyNickname;
   HomeWidgetType newHomeSlots[HOME_SLOT_COUNT];
-  for (int i = 0; i < HOME_SLOT_COUNT; i++) {
-    String key = String("homeSlot") + String(i);
+  for (int i = 0; i < HOME_SLOT_COUNT; i++)
+  {
+    char key[12];
+    snprintf(key, sizeof(key), "homeSlot%d", i);
     String currentKey = homeWidgetKey(homeWidgetSlots[i]);
     newHomeSlots[i] = homeWidgetFromKey(server.hasArg(key) ? server.arg(key) : currentKey);
   }
@@ -2325,21 +2662,27 @@ void handleSave() {
   newLoc.trim();
   newNickname.trim();
 
-  if (newNotes.length() == 0) newNotes = "No notes yet.";
-  if (newNotes.length() > 700) newNotes = newNotes.substring(0, 700);
-  if (newLoc.length() == 0) newLoc = "Unknown";
-  if (newNickname.length() > 24) newNickname = newNickname.substring(0, 24);
-  if (newUnits != "metric" && newUnits != "imperial") newUnits = "metric";
-  if (newRegion != "europe" && newRegion != "us") newRegion = "europe";
+  if (newNotes.length() == 0)
+    newNotes = "No notes yet.";
+  if (newNotes.length() > 700)
+    newNotes = newNotes.substring(0, 700);
+  if (newLoc.length() == 0)
+    newLoc = "Unknown";
+  if (newNickname.length() > 24)
+    newNickname = newNickname.substring(0, 24);
+  if (newUnits != "metric" && newUnits != "imperial")
+    newUnits = "metric";
+  if (newRegion != "europe" && newRegion != "us")
+    newRegion = "europe";
 
   int newSleepMin = server.hasArg("sleepMin") ? server.arg("sleepMin").toInt() : sleepIntervalMin;
   sleepIntervalMin = constrain(newSleepMin, 0, 120);
   bool newFlashMode = server.hasArg("flashMode");
 
   bool locationChanged =
-    (fabsf(newLat - LAT) > 0.0001f) ||
-    (fabsf(newLng - LNG) > 0.0001f) ||
-    (newLoc != locationName);
+      (fabsf(newLat - LAT) > 0.0001f) ||
+      (fabsf(newLng - LNG) > 0.0001f) ||
+      (newLoc != locationName);
 
   notesText = newNotes;
   buddyNickname = newNickname;
@@ -2349,73 +2692,77 @@ void handleSave() {
   unitKey = newUnits;
   regionFormatKey = newRegion;
   flashModeEnabled = newFlashMode;
-  for (int i = 0; i < HOME_SLOT_COUNT; i++) {
+  for (int i = 0; i < HOME_SLOT_COUNT; i++)
+  {
     homeWidgetSlots[i] = newHomeSlots[i];
   }
 
-  for (int i = 0; i < 6; i++) {
-    String key = String("timer") + String(i);
+  for (int i = 0; i < 6; i++)
+  {
+    char key[10];
+    snprintf(key, sizeof(key), "timer%d", i);
     int currentValue = timerPresetMin[i];
     int nextValue = server.hasArg(key) ? server.arg(key).toInt() : currentValue;
     timerPresetMin[i] = sanitizeTimerMinutes(nextValue);
   }
 
-  prefs.putString("notes", notesText);
-  prefs.putString("accent", newAccent);
-  prefs.putString("bg", newBg);
-  prefs.putString("text", newText);
-  prefs.putString("units", unitKey);
-  prefs.putString("region", regionFormatKey);
-  prefs.putString("nickname", buddyNickname);
-  prefs.putString("locname", locationName);
-  prefs.putFloat("lat", LAT);
-  prefs.putFloat("lng", LNG);
-  prefs.putInt("sleepMin", sleepIntervalMin);
-  prefs.putBool("flashMode", flashModeEnabled);
-  for (int i = 0; i < HOME_SLOT_COUNT; i++) {
-    String key = String("homeSlot") + String(i);
-    prefs.putString(key.c_str(), homeWidgetKey(homeWidgetSlots[i]));
+  auto putStringIfChanged = [](const char *key, const String &value)
+  {
+    if (prefs.getString(key, "") != value)
+      prefs.putString(key, value);
+  };
+  putStringIfChanged("notes", notesText);
+  putStringIfChanged("accent", newAccent);
+  putStringIfChanged("bg", newBg);
+  putStringIfChanged("text", newText);
+  putStringIfChanged("units", unitKey);
+  putStringIfChanged("region", regionFormatKey);
+  putStringIfChanged("nickname", buddyNickname);
+  putStringIfChanged("locname", locationName);
+  if (fabsf(prefs.getFloat("lat", 0) - LAT) > 0.0001f)
+    prefs.putFloat("lat", LAT);
+  if (fabsf(prefs.getFloat("lng", 0) - LNG) > 0.0001f)
+    prefs.putFloat("lng", LNG);
+  if (prefs.getInt("sleepMin", -1) != sleepIntervalMin)
+    prefs.putInt("sleepMin", sleepIntervalMin);
+  if (prefs.getBool("flashMode", !flashModeEnabled) != flashModeEnabled)
+    prefs.putBool("flashMode", flashModeEnabled);
+  for (int i = 0; i < HOME_SLOT_COUNT; i++)
+  {
+    char key[12];
+    snprintf(key, sizeof(key), "homeSlot%d", i);
+    const char *widgetKey = homeWidgetKey(homeWidgetSlots[i]);
+    if (prefs.getString(key, "") != widgetKey)
+      prefs.putString(key, widgetKey);
   }
-  for (int i = 0; i < 6; i++) {
-    String key = String("timer") + String(i);
-    prefs.putInt(key.c_str(), timerPresetMin[i]);
+  for (int i = 0; i < 6; i++)
+  {
+    char key[10];
+    snprintf(key, sizeof(key), "timer%d", i);
+    if (prefs.getInt(key, 0) != timerPresetMin[i])
+      prefs.putInt(key, timerPresetMin[i]);
   }
 
   applyThemeByKey(newAccent, newBg);
   applyTextColorByKey(newText);
-  if (!sleepDimmed && !sleepOff) setBacklight(BL_FULL);
+  if (!sleepDimmed && !sleepOff)
+    setBacklight(BL_FULL);
 
   notesDirty = true;
   pageDirty = true;
   dataDirty = true;
 
-  cacheClock = "";
-  cacheHomeEmpty1 = "";
-  cacheHomeEmpty2 = "";
-  cacheFocusTimer = "";
-  cacheTimerMenu = "";
-  cacheTimerDone = "";
-  for (int i = 0; i < HOME_SLOT_COUNT; i++) {
-    cacheHomeSlots[i] = "";
-  }
+  invalidateAllCaches();
 
-  lastTempText = "";
-  lastRainText = "";
-  lastKpText = "";
-  lastKpLevelText = "";
-  lastWindText = "";
-  lastWindDirText = "";
-  lastNextSunLabel = "";
-  lastNextSunTime = "";
-  lastUptimeText = "";
-
-  if (locationChanged) resetDataCaches();
+  if (locationChanged)
+    resetDataCaches();
 
   server.sendHeader("Location", "/");
   server.send(303);
 }
 
-void setupWebServer() {
+void setupWebServer()
+{
   server.on("/", HTTP_GET, handleRoot);
   server.on("/save", HTTP_POST, handleSave);
   server.begin();
@@ -2424,17 +2771,21 @@ void setupWebServer() {
 // =========================================================
 // SETUP / LOOP
 // =========================================================
-void waitForNtpTime() {
+void waitForNtpTime()
+{
   time_t now = time(nullptr);
   unsigned long t0 = millis();
-  while (now < 1700000000 && millis() - t0 < 10000) {
+  while (now < 1700000000 && millis() - t0 < 10000)
+  {
     delay(200);
     now = time(nullptr);
   }
 }
 
-void beginWiFiConnect() {
-  if (!wifiEnabled) {
+void beginWiFiConnect()
+{
+  if (!wifiEnabled)
+  {
     WiFi.disconnect(true, true);
     WiFi.mode(WIFI_OFF);
     wifiConnectInProgress = false;
@@ -2448,22 +2799,28 @@ void beginWiFiConnect() {
   wifiConnectStartedMs = millis();
 }
 
-void connectWiFi(bool waitForConnection = true) {
+void connectWiFi(bool waitForConnection = true)
+{
   beginWiFiConnect();
-  if (!waitForConnection) return;
+  if (!waitForConnection)
+    return;
 
   unsigned long start = millis();
-  while (WiFi.status() != WL_CONNECTED && millis() - start < 15000) {
+  while (WiFi.status() != WL_CONNECTED && millis() - start < 15000)
+  {
     delay(200);
   }
   wifiConnectInProgress = false;
 }
 
-void updateWiFiConnectionState() {
-  if (!wifiEnabled || !wifiConnectInProgress) return;
+void updateWiFiConnectionState()
+{
+  if (!wifiEnabled || !wifiConnectInProgress)
+    return;
 
   wl_status_t status = WiFi.status();
-  if (status == WL_CONNECTED) {
+  if (status == WL_CONNECTED)
+  {
     wifiConnectInProgress = false;
     ensureSunTimesForToday();
     ensureWeather();
@@ -2473,21 +2830,26 @@ void updateWiFiConnectionState() {
     return;
   }
 
-  if (millis() - wifiConnectStartedMs >= WIFI_CONNECT_TIMEOUT_MS) {
+  if (millis() - wifiConnectStartedMs >= WIFI_CONNECT_TIMEOUT_MS)
+  {
     wifiConnectInProgress = false;
     pageDirty = true;
   }
 }
 
-void setWifiEnabled(bool enabled) {
+void setWifiEnabled(bool enabled)
+{
   wifiEnabled = enabled;
   prefs.putBool("wifiEnabled", wifiEnabled);
 
-  if (!wifiEnabled) {
+  if (!wifiEnabled)
+  {
     wifiConnectInProgress = false;
     WiFi.disconnect(true, true);
     WiFi.mode(WIFI_OFF);
-  } else {
+  }
+  else
+  {
     beginWiFiConnect();
   }
 
@@ -2495,7 +2857,8 @@ void setWifiEnabled(bool enabled) {
   pageDirty = true;
 }
 
-void setup() {
+void setup()
+{
   Serial.begin(115200);
 
   pinMode(BACKLIGHT_PIN, OUTPUT);
@@ -2552,7 +2915,8 @@ void setup() {
   Serial.println(WiFi.localIP());
 }
 
-void loop() {
+void loop()
+{
   server.handleClient();
   updateWiFiConnectionState();
   updateFocusTimerState();
@@ -2560,60 +2924,80 @@ void loop() {
   handleAutoSleep();
 
   int tx = 0, ty = 0;
-  if (touchNewPress(tx, ty)) {
+  if (touchNewPress(tx, ty))
+  {
     lastInteractionMs = millis();
 
-    if (sleepOff) {
-      if (manualDimMode) {
+    if (sleepOff)
+    {
+      if (manualDimMode)
+      {
         sleepOff = false;
         sleepDimmed = true;
         setBacklight(BL_DIM);
         pageDirty = true;
-      } else {
+      }
+      else
+      {
         wakeDisplay();
       }
       return;
     }
 
-    if (handleTimerDoneDialogTouch(tx, ty)) {
+    if (handleTimerDoneDialogTouch(tx, ty))
+    {
       return;
     }
 
-    if (tx >= SCREEN_W - 36 && ty <= TOPBAR_H) {
+    if (tx >= SCREEN_W - 36 && ty <= TOPBAR_H)
+    {
       toggleSleepMode();
       pageDirty = true;
-    } else {
-      if (sleepDimmed) {
-        if (!manualDimMode) {
+    }
+    else
+    {
+      if (sleepDimmed)
+      {
+        if (!manualDimMode)
+        {
           wakeDisplay();
-        } else {
-          if (!handleHomeTouch(tx, ty) && !handleStatusTouch(tx, ty)) {
+        }
+        else
+        {
+          if (!handleHomeTouch(tx, ty) && !handleStatusTouch(tx, ty))
+          {
             handleNavTouch(tx, ty);
           }
         }
-      } else {
-        if (!handleHomeTouch(tx, ty) && !handleStatusTouch(tx, ty)) {
+      }
+      else
+      {
+        if (!handleHomeTouch(tx, ty) && !handleStatusTouch(tx, ty))
+        {
           handleNavTouch(tx, ty);
         }
       }
     }
   }
 
-  if (millis() - lastDataTick >= DATA_TICK_MS) {
+  if (millis() - lastDataTick >= DATA_TICK_MS)
+  {
     lastDataTick = millis();
     ensureSunTimesForToday();
     ensureWeather();
     ensureKpIndex();
   }
 
-  if (pageDirty || lastDrawnPage != currentPage) {
+  if (pageDirty || lastDrawnPage != currentPage)
+  {
     drawCurrentPageFull();
     updateCurrentPageDynamic();
     pageDirty = false;
     dataDirty = false;
   }
 
-  if (millis() - lastClockTick >= CLOCK_TICK_MS) {
+  if (millis() - lastClockTick >= CLOCK_TICK_MS)
+  {
     lastClockTick = millis();
     updateCurrentPageDynamic();
     dataDirty = false;
