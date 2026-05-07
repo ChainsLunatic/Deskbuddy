@@ -989,7 +989,7 @@ bool fetchSunriseSunset() {
   String body = http.getString();
   http.end();
 
-  StaticJsonDocument<1024> doc;
+  JsonDocument doc;
   if (deserializeJson(doc, body)) return false;
 
   const char* sunriseStr = doc["results"]["sunrise"];
@@ -1068,7 +1068,7 @@ bool fetchWeather() {
   String body = http.getString();
   http.end();
 
-  StaticJsonDocument<4096> doc;
+  JsonDocument doc;
   if (deserializeJson(doc, body)) return false;
 
   tempC = doc["current"]["temperature_2m"] | NAN;
